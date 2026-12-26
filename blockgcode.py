@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 import core
+import tooltips
 import viewer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -43,7 +44,7 @@ class App(tk.Tk):
         top.pack(fill="both", expand=True)
         general = ttk.LabelFrame(top, text="General", padding=4)
         general.pack(side="left", fill="y")
-        self.general = self._form(general, core.GENERAL)
+        self.general = self._form(general, core.GENERAL, "general")
         ttk.Label(general, foreground="gray", justify="left", text=(
             "Feed: dong 100, nhom 300, nhua 500\nZ step: kim loai 0.05-0.15,\n"
             "nhua 0.1-0.3")).grid(columnspan=2, sticky="w", pady=6)
@@ -92,22 +93,25 @@ class App(tk.Tk):
         self.output.add(frame, text=title)
         return frame, text
 
-    def _form(self, parent, spec):
+    def _form(self, parent, spec, group):
         """Sinh cac o nhap tu bang mo ta trong core; tra ve {khoa: ham doc/ghi}."""
         widgets = {}
         for key, label, default in spec:
             row = parent.grid_size()[1]
             if isinstance(default, bool):
                 var = tk.BooleanVar(value=default)
-                ttk.Checkbutton(parent, text=label, variable=var).grid(
-                    row=row, columnspan=2, sticky="w")
+                check = ttk.Checkbutton(parent, text=label, variable=var)
+                check.grid(row=row, columnspan=2, sticky="w")
+                tooltips.attach(group, key, check)
                 widgets[key] = (var.get, var.set)
                 continue
-            ttk.Label(parent, text=label).grid(row=row, column=0, sticky="nw", padx=2)
+            caption = ttk.Label(parent, text=label)
+            caption.grid(row=row, column=0, sticky="nw", padx=2)
             if key == "points":
                 box = tk.Text(parent, width=28, height=9)
                 box.grid(row=row, column=1, sticky="w")
                 box.insert("1.0", default)
+                tooltips.attach(group, key, caption, box)
                 widgets[key] = (lambda b=box: b.get("1.0", "end-1c"),
                                 lambda v, b=box: (b.delete("1.0", "end"), b.insert("1.0", v)))
                 continue
@@ -118,6 +122,7 @@ class App(tk.Tk):
             else:
                 entry = ttk.Entry(parent, textvariable=var, width=40 if key == "path" else 10)
             entry.grid(row=row, column=1, sticky="w")
+            tooltips.attach(group, key, caption, entry)
             widgets[key] = (var.get, var.set)
         return widgets
 
@@ -126,11 +131,14 @@ class App(tk.Tk):
         self.tabs.add(frame, text=core.TITLES[kind])
         form = ttk.Frame(frame)
         form.pack(side="left", anchor="n")
-        ttk.Label(form, text="Name").grid(row=0, column=0, sticky="w")
+        caption = ttk.Label(form, text="Name")
+        caption.grid(row=0, column=0, sticky="w")
         name = tk.StringVar(value=core.TITLES[kind])
-        ttk.Entry(form, textvariable=name, width=28).grid(row=0, column=1, sticky="w")
+        entry = ttk.Entry(form, textvariable=name, width=28)
+        entry.grid(row=0, column=1, sticky="w")
+        tooltips.attach(kind, "name", caption, entry)
         self.names[kind] = name
-        self.forms[kind] = self._form(form, core.FIELDS[kind])
+        self.forms[kind] = self._form(form, core.FIELDS[kind], kind)
         if kind == "file":
             ttk.Button(form, text="Load File", command=self.pick_cur).grid(column=1, sticky="w")
         if PICTURES[kind]:

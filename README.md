@@ -19,6 +19,8 @@ Trên Windows, chỉ cần nhấp đúp vào `run.bat`.
 
 Lỗi được ghi vào tab Log. Đèn đỏ góc phải nhấp nháy đến khi mở Log.
 
+Để chuột khoảng nửa giây trên tên hoặc ô nhập để đọc chú giải.
+
 ## Xem đường cắt 3D
 
 Bấm `Xem 3D`. Mỗi khối một màu. Đánh dấu khối cần vẽ ở cột trái.
@@ -73,6 +75,7 @@ Lưu ý: hình dạng rãnh ren phụ thuộc hình dạng mũi dao. `Tool (mm)`
 | `core.py` | Tham số, sinh G-code cho 5 loại khối, lưu/nạp |
 | `blockgcode.py` | Giao diện chính |
 | `run.bat` | Chạy chương trình trên Windows |
+| `tooltips.py` | Chú giải tham số |
 | `viewer.py` | Cửa sổ xem đường tâm dao 3D |
 | `test_core.py` | Kiểm tra nhanh: `python test_core.py` |
 | `assets/` | Hình minh hoạ |

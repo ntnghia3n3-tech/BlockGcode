@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import ttk
 
 import core
+import tooltips
 
 COLORS = ["#d62728", "#1f77b4", "#2ca02c", "#ff7f0e", "#9467bd",
           "#17becf", "#e377c2", "#8c564b", "#bcbd22", "#000000"]
@@ -62,15 +63,20 @@ class Viewer(tk.Toplevel):
         for name, angles in VIEWS.items():
             ttk.Button(side, text=name, command=lambda a=angles: self.set_view(*a)).pack(fill="x")
         ttk.Button(side, text="Vua khung", command=self.fit).pack(fill="x")
-        ttk.Checkbutton(side, text="Hien G0 (net dut)", variable=self.show_rapid,
-                        command=self.draw).pack(anchor="w", pady=4)
+        rapid = ttk.Checkbutton(side, text="Hien G0 (net dut)", variable=self.show_rapid,
+                                command=self.draw)
+        rapid.pack(anchor="w", pady=4)
+        tooltips.attach("view", "rapid", rapid)
         ttk.Label(side, text="Phong dai truc Z").pack(anchor="w")
-        tk.Scale(side, from_=1, to=20, orient="horizontal", variable=self.zscale,
-                 command=lambda _: self.draw()).pack(fill="x")
+        stretch = tk.Scale(side, from_=1, to=20, orient="horizontal", variable=self.zscale,
+                           command=lambda _: self.draw())
+        stretch.pack(fill="x")
+        tooltips.attach("view", "zscale", stretch)
         ttk.Label(side, text="Chi ve tu Z nay tro len").pack(anchor="w")
         self.zslider = tk.Scale(side, orient="horizontal", variable=self.zmin,
                                 resolution=0.01, command=lambda _: self.draw())
         self.zslider.pack(fill="x")
+        tooltips.attach("view", "zmin", self.zslider)
         ttk.Label(side, text="Khoi can ve").pack(anchor="w", pady=(8, 0))
         self.block_list = ttk.Frame(side)
         self.block_list.pack(fill="x")
