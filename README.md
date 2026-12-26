@@ -30,7 +30,9 @@ Bấm `Xem 3D`. Mỗi khối một màu. Đánh dấu khối cần vẽ ở cộ
 - `Chỉ vẽ từ Z này trở lên`: kéo để bỏ các lớp sâu.
 - Sau khi sửa Block Train, bấm `Vẽ lại`.
 
-Hình chỉ là **đường tâm dao**, không phải bề mặt sau khi cắt. Cửa sổ vẽ riêng từng khối, nên không có đường chạy nối giữa hai khối.
+Mỗi khối chọn một trong hai cách vẽ. `Duong dao`: đường tâm dao. `Bien`: khung vùng bị cắt (mặt trên, mặt đáy, cạnh đứng), tính bằng cách quét hình tròn đường kính dao, nên thấy được góc lượn. Với ren, biên chỉ là vùng dao quét qua, không phải biên dạng ren.
+
+Cửa sổ vẽ riêng từng khối, nên không có đường chạy nối giữa hai khối.
 
 ## Trước khi cắt phôi thật
 
@@ -76,6 +78,7 @@ Lưu ý: hình dạng rãnh ren phụ thuộc hình dạng mũi dao. `Tool (mm)`
 | `blockgcode.py` | Giao diện chính |
 | `run.bat` | Chạy chương trình trên Windows |
 | `tooltips.py` | Chú giải tham số |
+| `outline.py` | Tính biên vùng cắt |
 | `viewer.py` | Cửa sổ xem đường tâm dao 3D |
 | `test_core.py` | Kiểm tra nhanh: `python test_core.py` |
 | `assets/` | Hình minh hoạ |

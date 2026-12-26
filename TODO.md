@@ -9,12 +9,10 @@ Mục mới ghi tiếp vào cuối. Mục đã xong thì xoá và cập nhật R
    - Ăn sâu: chạy xoắn ốc xuống (helix), hoặc nhấn thẳng xuống.
    - Chạy ngang trong mặt XY: thẳng (Box, Points, From File), cong (Tube, Thread), helix (Box, Tube).
      "Helix" ở đây là **trochoidal** (vòng tròn nhỏ tiến dần), đã xác nhận với chủ dự án.
-3. **Hiển thị 3D vẽ thêm đường biên của khối bị cắt**, tính cả góc lượn do dao tròn.
 4. **Hai ngôn ngữ giao diện, Việt hoặc Anh**, thống nhất trên toàn bộ GUI (kể cả cửa sổ 3D, Log và chú giải trong `tooltips.py`).
 
 ## Lưu ý kỹ thuật
 
 - Mục 2: nhấn thẳng cần dao cắt được ở đáy (center cutting).
-- Mục 3: biên = vùng quét của hình tròn bán kính T/2 dọc đường tâm dao. Góc trong của hốc có bán kính T/2.
 - Mục 4: tiếng Việt nên có dấu trong GUI. Chú thích trong G-code vẫn phải là ASCII.
 - Mục 2, trochoidal: cần thêm hai tham số là bán kính vòng và bước tiến mỗi vòng.

@@ -23,6 +23,7 @@ Python 3.8+, chỉ thư viện chuẩn (Tkinter). `tools/draw_thread.py` cần P
 | `blockgcode.py` | `App`: giao diện chính, Block Train, Log |
 | `run.bat` | Chạy trên Windows (CRLF, chỉ ASCII) |
 | `tooltips.py` | Bảng `TEXT` chú giải (khoá `nhóm.tham_số` hoặc `tham_số`). Thêm tham số thì phải thêm chú giải, nếu không GUI báo lỗi khi mở |
+| `outline.py` | `contours` (lưới khoảng cách + marching squares, ô lưới bán kính/12), `wireframe` |
 | `viewer.py` | `Viewer`: xem 3D; `rotate`, `clip_below` là hàm thuần |
 | `test_core.py` | Kiểm tra phần lõi: `python test_core.py` (in `OK` và `OK ve`) |
 | `assets/` | Hình minh hoạ trong các tab, cao đúng 230 px (cao hơn sẽ bị thu nhỏ theo hệ số nguyên) |
@@ -75,7 +76,7 @@ Số điểm N ở `[1]`, toạ độ từ `[10]`, T từ `[10+2N]`, R từ `[10
 
 Chiếu song song. `azimuth` quay quanh Z, `elevation` 90 độ là nhìn từ trên. Cung được chia đoạn 6 độ chỉ để vẽ.
 `toolpath(block)` dựng riêng từng khối, kể cả khối đang tắt, nên không có đường nối giữa các khối.
-Vẽ tâm dao, không mô phỏng phôi. Vẽ lại toàn bộ khi xoay, nên nhiều lớp có thể giật.
+Mỗi khối vẽ đường tâm dao hoặc biên vùng cắt (loại trừ nhau). Biên là hợp hình tròn đường kính dao trên XY, kéo thẳng từ Z0 xuống đáy; không mô phỏng phôi, không mô hình mũi dao (ren chỉ là vùng quét). Vẽ lại toàn bộ khi xoay, nên nhiều lớp có thể giật.
 
 ## 7. Chưa làm và điểm cần kiểm
 

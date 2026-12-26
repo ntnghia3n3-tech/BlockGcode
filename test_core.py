@@ -54,3 +54,15 @@ assert abs(min(p[2] for p in cut) + 5) < 1e-6
 assert abs(max(math.hypot(p[0], p[1]) for p in cut) - 12.5) < 1e-3
 assert toolpath(dict(block("box"), enabled=False))
 print("OK ve")
+
+# Bien vung cat: hop 20 x 15, dao 4 -> dung kich thuoc, goc luon ban kinh 2
+import outline
+loops = outline.contours(toolpath(block("box", x0=0, y0=0, dx=20, dy=15)), 2)
+pts = [p for loop in loops for p in loop]
+assert len(loops) == 1
+assert abs(min(p[0] for p in pts) + 20) < 0.05 and abs(max(p[0] for p in pts)) < 0.05
+assert abs(min(math.dist(p, (0, 0)) for p in pts) - 2 * (math.sqrt(2) - 1)) < 0.05
+ring = outline.contours(toolpath(block("tube", rmin=3, rmax=9)), 2)
+radii = sorted(sum(math.hypot(*p) for p in loop) / len(loop) for loop in ring)
+assert len(radii) == 2 and abs(radii[0] - 3) < 0.05 and abs(radii[1] - 9) < 0.05
+print("OK bien")

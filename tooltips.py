@@ -48,6 +48,7 @@ TEXT = {
     "thread.female": "Bật: ren trong (đai ốc). Tắt: ren ngoài (bu lông).",
     "thread.left": "Bật: ren trái. Tắt: ren phải.",
     # cửa sổ 3D
+    "view.mode": "Đường dao: đường đi của tâm dao. Biên: thành của vùng bị cắt, có tính góc lượn do dao tròn.",
     "view.rapid": "Hiện các đường chạy không cắt (G0) bằng nét đứt.",
     "view.zscale": "Kéo giãn trục Z trên hình để thấy rõ các lớp mỏng. Không đổi G-code.",
     "view.zmin": "Ẩn phần đường cắt nằm dưới mức Z này. Không đổi G-code.",

@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import ttk
 
 import core
+import outline
 import tooltips
 
 COLORS = ["#d62728", "#1f77b4", "#2ca02c", "#ff7f0e", "#9467bd",
@@ -100,6 +101,8 @@ class Viewer(tk.Toplevel):
     def reload(self):
         """Doc lai Block Train; giu nguyen lua chon cu theo ten va vi tri."""
         old = {(i, name): var.get() for i, name, var in self.shown}
+        old_mode = {(i, name): mode.get() for (i, name, _), (_, _, _, mode, _) in
+                    zip(self.shown, self.paths)}
         for child in self.block_list.winfo_children():
             child.destroy()
         self.paths, self.shown = [], []
@@ -113,9 +116,19 @@ class Viewer(tk.Toplevel):
             color = COLORS[i % len(COLORS)]
             tk.Checkbutton(self.block_list, text=f"{i + 1}. {block['name']}", variable=var,
                            fg=color, command=self.draw).pack(anchor="w")
-            self.paths.append((color, path, var))
+            mode = tk.StringVar(value=old_mode.get((i, block["name"]), "path"))
+            choice = ttk.Frame(self.block_list)
+            choice.pack(anchor="w", padx=(20, 0))
+            for value, text in (("path", "Duong dao"), ("outline", "Bien")):
+                button = ttk.Radiobutton(choice, text=text, value=value, variable=mode,
+                                         command=self.draw)
+                button.pack(side="left")
+                tooltips.attach("view", "mode", button)
+            shape = {"tool": float(block["general"]["tool"]),
+                     "top": float(block["params"]["z0"]), "loops": None}
+            self.paths.append((color, path, var, mode, shape))
             self.shown.append((i, block["name"], var))
-        depths = [p[2] for _, path, _ in self.paths for cut, run in path if cut for p in run]
+        depths = [p[2] for _, path, *_ in self.paths for cut, run in path if cut for p in run]
         low, high = (min(depths), max(depths)) if depths else (0.0, 0.0)
         self.zslider.configure(from_=low, to=high)
         self.zmin.set(low)
@@ -123,8 +136,12 @@ class Viewer(tk.Toplevel):
 
     def visible_runs(self):
         z_min = self.zmin.get() - 1e-6
-        for color, path, var in self.paths:
+        for color, path, var, mode, shape in self.paths:
             if not var.get():
+                continue
+            if mode.get() == "outline":
+                for run in self.outline_runs(path, shape, z_min):
+                    yield color, True, run
                 continue
             for cut, run in path:
                 if cut:
@@ -132,6 +149,19 @@ class Viewer(tk.Toplevel):
                         yield color, True, piece
                 elif self.show_rapid.get():
                     yield color, False, run
+
+    def outline_runs(self, path, shape, z_min):
+        """Khung biên của một khối; phần tính nặng chỉ làm một lần rồi nhớ lại."""
+        if shape["loops"] is None:
+            self.configure(cursor="watch")
+            self.update_idletasks()
+            shape["loops"] = outline.contours(path, shape["tool"] / 2)
+            self.configure(cursor="")
+        bottom = min(p[2] for cut, run in path if cut for p in run)
+        low = max(bottom, z_min)
+        if low > shape["top"]:
+            return []
+        return outline.wireframe(shape["loops"], shape["top"], low, shape["tool"])
 
     # ------------------------------------------------------------ ve
     def project(self, p):
