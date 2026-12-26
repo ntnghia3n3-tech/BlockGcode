@@ -2,6 +2,8 @@
 
 Đọc file này trước khi sửa mã. `README.md` là hướng dẫn cho người dùng; file này nói vì sao mã như vậy.
 
+Danh sách cải thiện đang chờ: [TODO.md](TODO.md).
+
 ## 1. Phần mềm này là gì
 
 Sinh G-code cho máy CNC 3 trục (Mach3/Mach4, mm) từ các khối hình học có tham số. Không đọc STL/CAD.
