@@ -46,3 +46,11 @@ for female in (False, True):
         assert abs((max if female else min)(radii) - want) < 1e-3
         assert abs(min(b["Z"] for _, _, b, _ in moves(code)) + 6) < 1e-6
 print("OK")
+
+# Duong ve phai khop vung cat va cung tron nam dung ban kinh
+path = toolpath(block("thread", {"tool": 4}, major=20, minor=17, pitch=2.5, dz=5))
+cut = [p for c, run in path if c for p in run]
+assert abs(min(p[2] for p in cut) + 5) < 1e-6
+assert abs(max(math.hypot(p[0], p[1]) for p in cut) - 12.5) < 1e-3
+assert toolpath(dict(block("box"), enabled=False))
+print("OK ve")

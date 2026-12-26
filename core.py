@@ -132,6 +132,13 @@ class Writer:
         self.pos = [None, None, None]
         self.low, self.high = [math.inf] * 3, [-math.inf] * 3
         self.modal_f = None
+        self.trace = []      # duong tam dao: [(cat?, [(x,y,z), ...]), ...]
+
+    def _record(self, cut, points):
+        if self.trace and self.trace[-1][0] == cut and self.trace[-1][1][-1] == points[0]:
+            self.trace[-1][1].extend(points[1:])
+        else:
+            self.trace.append((cut, list(points)))
 
     def raw(self, line):
         self.lines.append(line)
@@ -142,7 +149,7 @@ class Writer:
                 self.low[i] = min(self.low[i], v)
                 self.high[i] = max(self.high[i], v)
 
-    def _go(self, code, x, y, z, speed, extra="", length=None):
+    def _go(self, code, x, y, z, speed, extra="", length=None, via=()):
         new = [p if v is None else v for p, v in zip(self.pos, (x, y, z))]
         if length is None:
             length = math.sqrt(sum((n - p) ** 2 for n, p in zip(new, self.pos)
@@ -155,6 +162,8 @@ class Writer:
             words.append(f"F{fmt(speed)}")
             self.modal_f = speed
         self.lines.append(" ".join(words))
+        if None not in self.pos:
+            self._record(code != "G0", [tuple(self.pos), *via, tuple(new)])
         self.pos = new
 
     def rapid(self, x=None, y=None, z=None):
@@ -177,7 +186,13 @@ class Writer:
             a = q * math.pi / 2
             if ((a0 - a) if cw else (a - a0)) % (2 * math.pi) <= sweep:
                 self._mark(cx + radius * math.cos(a), cy + radius * math.sin(a), None)
-        self._go("G2" if cw else "G3", x, y, z, speed, f"R{fmt(r)}", length)
+        steps = max(1, math.ceil(sweep / math.radians(6)))     # chi de ve
+        via = []
+        for i in range(1, steps):
+            a = a0 + (-sweep if cw else sweep) * i / steps
+            h = z0 if z is None else z0 + (z - z0) * i / steps
+            via.append((cx + radius * math.cos(a), cy + radius * math.sin(a), h))
+        self._go("G2" if cw else "G3", x, y, z, speed, f"R{fmt(r)}", length, via)
         self._mark(*self.pos)
 
     def helix(self, speed, cx, cy, r, cw, turns, z_end=None):
@@ -381,11 +396,18 @@ GENERATORS = {"box": gen_box, "tube": gen_tube, "points": gen_points,
 
 
 # ---------------------------------------------------------------- 4. Chuong trinh
-def build_program(blocks, description=""):
+def toolpath(block):
+    """Duong tam dao cua rieng mot khoi (de ve), cung tron da chia thanh doan thang."""
+    w = Writer()
+    build_program([dict(block, enabled=True)], writer=w)
+    return w.trace
+
+
+def build_program(blocks, description="", writer=None):
     """blocks: list dict {type,name,enabled,params,general}. Tra ve chuoi G-code."""
     active = [b for b in blocks if b.get("enabled", True)]
     require(bool(active), "Chua co khoi nao duoc chon")
-    w = Writer()
+    w = writer or Writer()
     last_safe = None
     for b in active:
         try:

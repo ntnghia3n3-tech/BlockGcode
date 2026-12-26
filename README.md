@@ -17,6 +17,17 @@ Cần Python 3.8 trở lên. Trên Windows, khi cài nhớ giữ mục "tcl/tk".
 
 Lỗi được ghi vào tab Log. Đèn đỏ góc phải nhấp nháy đến khi mở Log.
 
+## Xem đường cắt 3D
+
+Bấm `Xem 3D`. Mỗi khối một màu. Đánh dấu khối cần vẽ ở cột trái.
+
+- Kéo chuột trái để xoay, chuột phải để di chuyển, cuộn để phóng to.
+- `Phóng đại trục Z`: lớp cắt rất mỏng so với bề rộng, nên kéo lên để nhìn rõ. Khi đó hình không còn đúng tỉ lệ.
+- `Chỉ vẽ từ Z này trở lên`: kéo để bỏ các lớp sâu.
+- Sau khi sửa Block Train, bấm `Vẽ lại`.
+
+Hình chỉ là **đường tâm dao**, không phải bề mặt sau khi cắt. Cửa sổ vẽ riêng từng khối, nên không có đường chạy nối giữa hai khối.
+
 ## Trước khi cắt phôi thật
 
 Bản này **chưa chạy trên máy thật**. Hãy chạy không tải (nâng gốc Z lên cao) hoặc cắt thử trên nhựa, từng loại khối một.
@@ -58,6 +69,7 @@ Lưu ý: hình dạng rãnh ren phụ thuộc hình dạng mũi dao. `Tool (mm)`
 | File | Việc |
 |---|---|
 | `core.py` | Tham số, sinh G-code cho 5 loại khối, lưu/nạp |
-| `blockgcode.py` | Giao diện |
+| `blockgcode.py` | Giao diện chính |
+| `viewer.py` | Cửa sổ xem đường tâm dao 3D |
 | `test_core.py` | Kiểm tra nhanh: `python test_core.py` |
 | `assets/` | Hình minh hoạ |

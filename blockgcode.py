@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 import core
+import viewer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KINDS = list(core.TITLES)
@@ -19,6 +20,7 @@ class App(tk.Tk):
         super().__init__()
         self.title("Block Gcode Generator (Python) - NBP Team (IOP)")
         self.blocks, self.gcode, self.images = [], "", []
+        self.view = None
         self.blinking = False
         self._build()
         self.after(500, self._blink)
@@ -30,7 +32,8 @@ class App(tk.Tk):
         for text, command in [("G code", self.make_gcode), ("Save", self.save_gcode),
                               ("Save Blocks", self.save_blocks),
                               ("Load Blocks", lambda: self.load_blocks(False)),
-                              ("Append Blocks", lambda: self.load_blocks(True))]:
+                              ("Append Blocks", lambda: self.load_blocks(True)),
+                              ("Xem 3D", self.show_3d)]:
             ttk.Button(bar, text=text, command=command).pack(side="left", padx=2)
         self.lamp = tk.Canvas(bar, width=18, height=18, highlightthickness=0)
         self.lamp.pack(side="right")
@@ -286,6 +289,15 @@ class App(tk.Tk):
             self.description.insert("1.0", description)
         self._refresh(len(self.blocks) - 1)
         self.log(f"Da nap {len(blocks)} khoi tu {path}")
+
+    def show_3d(self):
+        if not self.blocks:
+            raise ValueError("Block Train dang trong")
+        if self.view and self.view.winfo_exists():
+            self.view.reload()
+            self.view.lift()
+        else:
+            self.view = viewer.Viewer(self)
 
     def pick_cur(self):
         path = filedialog.askopenfilename(title="Select one curve file",

@@ -1,0 +1,192 @@
+"""Cua so xem duong tam dao 3D (chieu song song), chi dung Tkinter."""
+import math
+import tkinter as tk
+from tkinter import ttk
+
+import core
+
+COLORS = ["#d62728", "#1f77b4", "#2ca02c", "#ff7f0e", "#9467bd",
+          "#17becf", "#e377c2", "#8c564b", "#bcbd22", "#000000"]
+VIEWS = {"XY (tren)": (0, 90), "XZ (truoc)": (0, 0), "YZ (ben)": (-90, 0), "3D": (-35, 30)}
+
+
+def rotate(p, azimuth, elevation, zscale=1.0):
+    """Diem (x,y,z) -> (ngang, doc) tren man hinh, truc doc huong len.
+
+    azimuth quay quanh Z; elevation la goc nhin tu mat XY len (90 do = nhin tu tren).
+    """
+    x, y, z = p[0], p[1], p[2] * zscale
+    a, e = math.radians(azimuth), math.radians(elevation)
+    u = x * math.cos(a) - y * math.sin(a)
+    depth = x * math.sin(a) + y * math.cos(a)
+    return u, depth * math.sin(e) + z * math.cos(e)
+
+
+def clip_below(run, z_min):
+    """Cat bo phan duong nam duoi muc z_min; tra ve danh sach cac doan lien tuc."""
+    pieces, current = [], []
+    for a, b in zip(run, run[1:]):
+        if a[2] < z_min and b[2] < z_min:
+            a = b = None
+        elif a[2] < z_min or b[2] < z_min:
+            k = (z_min - a[2]) / (b[2] - a[2])
+            cross = tuple(i + (j - i) * k for i, j in zip(a, b))
+            a, b = (cross, b) if a[2] < z_min else (a, cross)
+        if a is None or (current and current[-1] != a):
+            if current:
+                pieces.append(current)
+            current = []
+        if a is not None:
+            current = current + [b] if current else [a, b]
+    if current:
+        pieces.append(current)
+    return pieces
+
+
+class Viewer(tk.Toplevel):
+    def __init__(self, app):
+        super().__init__(app)
+        self.app = app
+        self.title("Duong tam dao 3D")
+        self.geometry("1000x700")
+        self.azimuth, self.elevation = VIEWS["3D"]
+        self.scale, self.offset, self.drag = 10.0, [0.0, 0.0], None
+        self.paths, self.shown = [], []
+        self.show_rapid = tk.BooleanVar(value=True)
+        self.zscale = tk.DoubleVar(value=1.0)
+        self.zmin = tk.DoubleVar(value=0.0)
+
+        side = ttk.Frame(self, padding=6)
+        side.pack(side="left", fill="y")
+        ttk.Button(side, text="Ve lai", command=self.reload).pack(fill="x")
+        for name, angles in VIEWS.items():
+            ttk.Button(side, text=name, command=lambda a=angles: self.set_view(*a)).pack(fill="x")
+        ttk.Button(side, text="Vua khung", command=self.fit).pack(fill="x")
+        ttk.Checkbutton(side, text="Hien G0 (net dut)", variable=self.show_rapid,
+                        command=self.draw).pack(anchor="w", pady=4)
+        ttk.Label(side, text="Phong dai truc Z").pack(anchor="w")
+        tk.Scale(side, from_=1, to=20, orient="horizontal", variable=self.zscale,
+                 command=lambda _: self.draw()).pack(fill="x")
+        ttk.Label(side, text="Chi ve tu Z nay tro len").pack(anchor="w")
+        self.zslider = tk.Scale(side, orient="horizontal", variable=self.zmin,
+                                resolution=0.01, command=lambda _: self.draw())
+        self.zslider.pack(fill="x")
+        ttk.Label(side, text="Khoi can ve").pack(anchor="w", pady=(8, 0))
+        self.block_list = ttk.Frame(side)
+        self.block_list.pack(fill="x")
+        ttk.Label(side, foreground="gray", text=(
+            "Keo trai: xoay\nKeo phai: di chuyen\nCuon chuot: phong to")).pack(side="bottom")
+
+        self.canvas = tk.Canvas(self, background="white", highlightthickness=0)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        c = self.canvas
+        for button in (1, 3):
+            c.bind(f"<ButtonPress-{button}>", self.press)
+        c.bind("<B1-Motion>", self.turn)
+        c.bind("<B3-Motion>", self.pan)
+        c.bind("<MouseWheel>", lambda e: self.zoom(e, 1.2 if e.delta > 0 else 1 / 1.2))
+        c.bind("<Button-4>", lambda e: self.zoom(e, 1.2))
+        c.bind("<Button-5>", lambda e: self.zoom(e, 1 / 1.2))
+        self.reload()
+        self.after(100, self.fit)
+
+    # ------------------------------------------------------------ du lieu
+    def reload(self):
+        """Doc lai Block Train; giu nguyen lua chon cu theo ten va vi tri."""
+        old = {(i, name): var.get() for i, name, var in self.shown}
+        for child in self.block_list.winfo_children():
+            child.destroy()
+        self.paths, self.shown = [], []
+        for i, block in enumerate(self.app.blocks):
+            try:
+                path = core.toolpath(block)
+            except (ValueError, OSError) as e:
+                self.app.error(str(e))
+                continue
+            var = tk.BooleanVar(value=old.get((i, block["name"]), block["enabled"]))
+            color = COLORS[i % len(COLORS)]
+            tk.Checkbutton(self.block_list, text=f"{i + 1}. {block['name']}", variable=var,
+                           fg=color, command=self.draw).pack(anchor="w")
+            self.paths.append((color, path, var))
+            self.shown.append((i, block["name"], var))
+        depths = [p[2] for _, path, _ in self.paths for cut, run in path if cut for p in run]
+        low, high = (min(depths), max(depths)) if depths else (0.0, 0.0)
+        self.zslider.configure(from_=low, to=high)
+        self.zmin.set(low)
+        self.draw()
+
+    def visible_runs(self):
+        z_min = self.zmin.get() - 1e-6
+        for color, path, var in self.paths:
+            if not var.get():
+                continue
+            for cut, run in path:
+                if cut:
+                    for piece in clip_below(run, z_min):
+                        yield color, True, piece
+                elif self.show_rapid.get():
+                    yield color, False, run
+
+    # ------------------------------------------------------------ ve
+    def project(self, p):
+        return rotate(p, self.azimuth, self.elevation, self.zscale.get())
+
+    def screen(self, p):
+        u, v = self.project(p)
+        return (self.canvas.winfo_width() / 2 + self.offset[0] + u * self.scale,
+                self.canvas.winfo_height() / 2 + self.offset[1] - v * self.scale)
+
+    def draw(self):
+        self.canvas.delete("all")
+        for color, cut, run in self.visible_runs():
+            xy = [c for p in run for c in self.screen(p)]
+            self.canvas.create_line(*xy, fill=color, dash=() if cut else (3, 4))
+        # truc toa do o goc, do dai co dinh tren man hinh
+        length = 50 / self.scale
+        z = self.zscale.get()
+        for name, end, color in [("X", (length, 0, 0), "red"), ("Y", (0, length, 0), "green"),
+                                 ("Z", (0, 0, length / z), "blue")]:
+            a, b = self.screen((0, 0, 0)), self.screen(end)
+            if math.dist(a, b) > 5:
+                self.canvas.create_line(*a, *b, fill=color, width=2, arrow="last")
+                self.canvas.create_text(*b, text=name, fill=color, anchor="sw")
+
+    def fit(self):
+        points = [self.project(p) for _, _, run in self.visible_runs() for p in run]
+        if points:
+            us, vs = [p[0] for p in points], [p[1] for p in points]
+            width, height = self.canvas.winfo_width(), self.canvas.winfo_height()
+            self.scale = 0.9 * min(width / max(max(us) - min(us), 1),
+                                   height / max(max(vs) - min(vs), 1))
+            self.offset = [-(max(us) + min(us)) / 2 * self.scale,
+                           (max(vs) + min(vs)) / 2 * self.scale]
+        self.draw()
+
+    # ------------------------------------------------------------ chuot
+    def set_view(self, azimuth, elevation):
+        self.azimuth, self.elevation = azimuth, elevation
+        self.fit()
+
+    def press(self, event):
+        self.drag = (event.x, event.y)
+
+    def turn(self, event):
+        dx, dy = event.x - self.drag[0], event.y - self.drag[1]
+        self.drag = (event.x, event.y)
+        self.azimuth += dx * 0.5
+        self.elevation = max(-90, min(90, self.elevation + dy * 0.5))
+        self.draw()
+
+    def pan(self, event):
+        self.offset[0] += event.x - self.drag[0]
+        self.offset[1] += event.y - self.drag[1]
+        self.drag = (event.x, event.y)
+        self.draw()
+
+    def zoom(self, event, factor):
+        # giu nguyen diem duoi con tro
+        x = event.x - self.canvas.winfo_width() / 2
+        y = event.y - self.canvas.winfo_height() / 2
+        self.offset = [x + (self.offset[0] - x) * factor, y + (self.offset[1] - y) * factor]
+        self.scale *= factor
+        self.draw()
