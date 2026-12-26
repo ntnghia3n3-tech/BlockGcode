@@ -73,3 +73,6 @@ Lưu ý: hình dạng rãnh ren phụ thuộc hình dạng mũi dao. `Tool (mm)`
 | `viewer.py` | Cửa sổ xem đường tâm dao 3D |
 | `test_core.py` | Kiểm tra nhanh: `python test_core.py` |
 | `assets/` | Hình minh hoạ |
+| `tools/draw_thread.py` | Vẽ lại hình ren (cần Pillow) |
+
+AI hoặc người bảo trì: đọc [CLAUDE.md](CLAUDE.md) trước.
