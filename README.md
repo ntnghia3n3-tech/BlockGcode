@@ -1,0 +1,63 @@
+# Block Gcode Generator (bản Python)
+
+Chuyển từ bản VB.NET (Form1.vb, 250911). Dành cho Mach3/Mach4, đơn vị mm.
+
+## Cách chạy
+
+Cần Python 3.8 trở lên. Trên Windows, khi cài nhớ giữ mục "tcl/tk". Không cần cài thêm thư viện.
+
+    python blockgcode.py
+
+## Một lượt làm việc
+
+1. Nhập thông số chung bên trái, chọn tab khối, nhập kích thước, bấm `+`.
+2. Khối vào Block Train. Bấm ô `[x]` để bật/tắt. Chọn dòng để Update, `-`, Up, Down.
+3. Bấm `G code`, xem kết quả, rồi bấm `Save` để lưu file `.ncc`.
+4. `Save Blocks` lưu thiết kế vào một file `.json`. `Load Blocks` đọc được cả file `.txt` (và `.des`) của bản VB.
+
+Lỗi được ghi vào tab Log. Đèn đỏ góc phải nhấp nháy đến khi mở Log.
+
+## Trước khi cắt phôi thật
+
+Bản này **chưa chạy trên máy thật**. Hãy chạy không tải (nâng gốc Z lên cao) hoặc cắt thử trên nhựa, từng loại khối một.
+Kiểm tra cả đơn vị của lệnh `G4 P` trong Mach3 (giây hay mili giây). Chương trình ghi theo giây.
+
+## Lỗi đã sửa
+
+- Box không còn treo vì so sánh số thực.
+- Thread tính đúng chiều sâu theo bán kính: (Major - Minor) / 2.
+- Nhập số dùng `.` hay `,` đều được. Riêng danh sách Points dùng `.` vì `,` ngăn cách các cột.
+- Points: Invert lấy đúng đoạn và đảo G2/G3; đường khép kín đúng loại cung ở mọi lớp; hạ dao dùng Z speed.
+- Repeat đúng ở mọi khối, kể cả Thread và From File.
+- Đổi số điểm rồi Update được lưu đúng. Bỏ giới hạn 30 điểm và ô "Number of Points".
+- Đường kính dao lẻ (3.175) dùng được.
+- Thời gian ước tính tính cả trục Z, cung tròn và Thread (G0 giả định 1500 mm/phút).
+
+## Những chỗ cố ý làm khác bản cũ
+
+| Nội dung | Bản mới |
+|---|---|
+| Đầu và cuối chương trình | Thêm `G21`, `M5`, `M30` |
+| Chú thích | Bỏ dấu tiếng Việt, đổi `()` thành `[]` cho Mach3 |
+| Vòng tròn | Chia 4 cung 90 độ (ổn định hơn với dạng R) |
+| Box | Dừng làm mát sau mỗi lớp; không chạy lặp lớp cuối |
+| Nút `-` | Xoá khối đang chọn (bản cũ xoá các khối được đánh dấu) |
+| Rmin/Rmax sai | Báo lỗi, không tự sửa số |
+| Thread | Rút dao theo hướng kính ở cuối đường xoắn |
+| Ba ô Positive Direction | Bỏ (bản cũ không dùng) |
+
+## Chỉnh ren cho vừa
+
+`Bu do sau` là lượng ăn thêm theo bán kính. Số dương làm ren ngoài nhỏ đi, ren trong rộng ra, nên lắp lỏng hơn.
+Gợi ý: để 0, cắt thử, nếu chặt thì tăng mỗi lần 0.05 mm. Dao bị đẩy lệch khi cắt thì thêm 1 đến 2 `lat vet`.
+
+Lưu ý: hình dạng rãnh ren phụ thuộc hình dạng mũi dao. `Tool (mm)` phải là đường kính tại đỉnh lưỡi, nên đo bằng thước hoặc kính hiển vi.
+
+## Cấu trúc mã
+
+| File | Việc |
+|---|---|
+| `core.py` | Tham số, sinh G-code cho 5 loại khối, lưu/nạp |
+| `blockgcode.py` | Giao diện |
+| `test_core.py` | Kiểm tra nhanh: `python test_core.py` |
+| `assets/` | Hình minh hoạ |

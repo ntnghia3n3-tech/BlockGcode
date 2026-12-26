@@ -1,0 +1,482 @@
+"""Loi sinh G-code: mo ta khoi -> quy dao dao -> G-code (Mach3/Mach4, don vi mm).
+
+Doc theo thu tu: tham so -> Writer (moi lenh di chuyen di qua day) ->
+5 ham sinh khoi -> build_program -> luu/nap du an.
+"""
+import json
+import math
+import os
+import re
+import unicodedata
+
+EPS = 1e-6
+
+# ---------------------------------------------------------------- 1. Tham so
+GENERAL = [  # (khoa, nhan, mac dinh)
+    ("tool", "Tool (mm)", 4.0),
+    ("feed", "Feed rate (mm/min)", 250.0),
+    ("zspeed", "Z speed (mm/min)", 60.0),
+    ("spindle", "Spindle (rpm)", 5000.0),
+    ("overlap", "Overlap (%)", 50.0),
+    ("zstep", "Z step (mm)", 0.1),
+    ("zsafe", "Z safe", 7.0),
+    ("repeat", "Repeat", 1),
+    ("offx", "Offset X", 0.0),
+    ("offy", "Offset Y", 0.0),
+    ("wait", "Wait for cooling (s)", 0.0),
+]
+
+FIELDS = {
+    "box": [("x0", "X0 (mm)", 0.0), ("y0", "Y0 (mm)", 0.0), ("z0", "Z0 (mm)", 0.0),
+            ("dx", "DX (mm)", 20.0), ("dy", "DY (mm)", 15.0), ("dz", "DZ (mm)", 1.0),
+            ("direction", "Path direction", "X"), ("smooth", "Outline smooth", True)],
+    "tube": [("x0", "X0 (mm)", 0.0), ("y0", "Y0 (mm)", 0.0), ("z0", "Z0 (mm)", 0.0),
+             ("rmin", "Rmin (mm)", 0.0), ("rmax", "Rmax (mm)", 6.0), ("dz", "DZ (mm)", 1.0)],
+    "points": [("z0", "Z0 (mm)", 0.0), ("dz", "DZ (mm)", 0.1), ("invert", "Invert", False),
+               ("points", "N: X, Y, T, R", "1: 2, 5.5\n2: 4, 3\n")],
+    "file": [("path", "File .cur", ""), ("z0", "Z0 (mm)", 0.0), ("dz", "DZ (mm)", 1.0)],
+    "thread": [("x0", "X0 (mm)", 0.0), ("y0", "Y0 (mm)", 0.0), ("z0", "Z0 (mm)", 0.0),
+               ("dz", "DZ (mm)", 3.0), ("pitch", "Pitch (mm)", 1.0),
+               ("minor", "Minor diameter (mm)", 7.0), ("major", "Major diameter (mm)", 8.0),
+               ("dr", "dr - do sau moi lat (mm)", 0.1),
+               ("comp", "Bu do sau (+ cat sau hon)", 0.0),
+               ("spring", "So lat vet them", 0),
+               ("female", "Female (ren trong)", False), ("left", "Left hand (ren trai)", False)],
+}
+TITLES = {"box": "Box", "tube": "Tube", "points": "Points", "file": "From File", "thread": "Thread"}
+
+
+def to_number(text, label, kind=float):
+    """Nhan ca dau cham va dau phay thap phan, khong phu thuoc thiet lap vung."""
+    try:
+        v = float(str(text).strip().replace(",", "."))
+    except ValueError:
+        raise ValueError(f"{label}: '{text}' khong phai la so")
+    if not math.isfinite(v):
+        raise ValueError(f"{label}: gia tri khong hop le")
+    if kind is int:
+        if v != int(v):
+            raise ValueError(f"{label}: phai la so nguyen")
+        return int(v)
+    return v
+
+
+def parse_params(spec, raw):
+    out = {}
+    for key, label, default in spec:
+        value = raw.get(key, default)
+        if isinstance(default, (bool, str)):
+            out[key] = type(default)(value)
+        else:
+            out[key] = to_number(value, label, type(default))
+    return out
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def check_general(g):
+    for key in ("tool", "feed", "zspeed", "spindle", "zstep"):
+        require(g[key] > 0, f"{key} phai > 0")
+    require(0 <= g["overlap"] < 100, "Overlap phai tu 0 den duoi 100 %")
+    require(g["repeat"] >= 1, "Repeat phai >= 1")
+    require(g["wait"] >= 0, "Wait for cooling khong duoc am")
+
+
+def z_levels(z0, dz, step):
+    """Cac muc Z tu tren xuong; muc cuoi dung bang z0 - dz."""
+    require(dz > 0, "DZ phai > 0")
+    n = math.ceil(dz / step - EPS)
+    return [z0 - min(i * step, dz) for i in range(1, n + 1)]
+
+
+def spread(start, end, step):
+    """Cac vi tri tu start den end, cach nhau toi da step, hai dau chinh xac."""
+    n = math.ceil(abs(end - start) / step - EPS)
+    sign = 1 if end >= start else -1
+    return [start] + [end if i == n else start + sign * i * step for i in range(1, n + 1)]
+
+
+# ---------------------------------------------------------------- 2. Writer
+def fmt(v):
+    s = f"{v:.4f}".rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
+
+
+def ascii_comment(text):
+    """Mach3 khong chap nhan Unicode va ngoac tron trong chu thich."""
+    text = text.replace("đ", "d").replace("Đ", "D")
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return ";" + text.replace("(", "[").replace(")", "]").rstrip()
+
+
+def arc_center(x0, y0, x1, y1, r, cw):
+    """Tam cung cho dang R: R>0 cung <= 180 do, R<0 cung > 180 do."""
+    dx, dy = x1 - x0, y1 - y0
+    chord = math.hypot(dx, dy)
+    require(chord > EPS, "Cung tron co diem dau trung diem cuoi")
+    require(abs(r) >= chord / 2 - 1e-4,
+            f"Ban kinh {fmt(abs(r))} nho hon nua day cung {fmt(chord / 2)}")
+    h = math.sqrt(max(r * r - chord * chord / 4, 0.0))
+    side = (-1 if cw else 1) * (1 if r > 0 else -1)
+    return (x0 + dx / 2 - side * h * dy / chord, y0 + dy / 2 + side * h * dx / chord)
+
+
+class Writer:
+    """Ghi G-code, dong thoi theo doi vi tri, thoi gian va vung cat."""
+
+    def __init__(self, rapid_speed=1500.0):
+        self.lines, self.seconds, self.rapid_speed = [], 0.0, rapid_speed
+        self.pos = [None, None, None]
+        self.low, self.high = [math.inf] * 3, [-math.inf] * 3
+        self.modal_f = None
+
+    def raw(self, line):
+        self.lines.append(line)
+
+    def _mark(self, x, y, z):
+        for i, v in enumerate((x, y, z)):
+            if v is not None:
+                self.low[i] = min(self.low[i], v)
+                self.high[i] = max(self.high[i], v)
+
+    def _go(self, code, x, y, z, speed, extra="", length=None):
+        new = [p if v is None else v for p, v in zip(self.pos, (x, y, z))]
+        if length is None:
+            length = math.sqrt(sum((n - p) ** 2 for n, p in zip(new, self.pos)
+                                   if n is not None and p is not None))
+        self.seconds += 60 * length / speed
+        words = [code] + [f"{a}{fmt(v)}" for a, v in zip("XYZ", (x, y, z)) if v is not None]
+        if extra:
+            words.append(extra)
+        if code != "G0" and speed != self.modal_f:
+            words.append(f"F{fmt(speed)}")
+            self.modal_f = speed
+        self.lines.append(" ".join(words))
+        self.pos = new
+
+    def rapid(self, x=None, y=None, z=None):
+        self._go("G0", x, y, z, self.rapid_speed)
+
+    def line(self, speed, x=None, y=None, z=None, exact=False):
+        self._mark(*self.pos)
+        self._go("G1 G9" if exact else "G1", x, y, z, speed)
+        self._mark(*self.pos)
+
+    def arc(self, speed, x, y, r, cw, z=None):
+        x0, y0, z0 = self.pos
+        cx, cy = arc_center(x0, y0, x, y, r, cw)
+        a0, a1 = math.atan2(y0 - cy, x0 - cx), math.atan2(y - cy, x - cx)
+        sweep = ((a0 - a1) if cw else (a1 - a0)) % (2 * math.pi)
+        radius = math.hypot(x0 - cx, y0 - cy)
+        length = math.hypot(radius * sweep, 0 if z is None else z - z0)
+        self._mark(x0, y0, z0)
+        for q in range(4):  # cac diem cuc tri cua cung
+            a = q * math.pi / 2
+            if ((a0 - a) if cw else (a - a0)) % (2 * math.pi) <= sweep:
+                self._mark(cx + radius * math.cos(a), cy + radius * math.sin(a), None)
+        self._go("G2" if cw else "G3", x, y, z, speed, f"R{fmt(r)}", length)
+        self._mark(*self.pos)
+
+    def helix(self, speed, cx, cy, r, cw, turns, z_end=None):
+        """Vong tron/xoan oc tu goc 0, chia cung <= 90 do de dang R on dinh."""
+        total = turns * 2 * math.pi
+        z_start = self.pos[2]
+        n = math.ceil(total / (math.pi / 2) - EPS)
+        for i in range(1, n + 1):
+            t = min(i * math.pi / 2, total)
+            if t - (i - 1) * math.pi / 2 < 1e-3:
+                break
+            a = -t if cw else t
+            z = None if z_end is None else z_start + (z_end - z_start) * t / total
+            self.arc(speed, cx + r * math.cos(a), cy + r * math.sin(a), r, cw, z)
+
+    def dwell(self, seconds):
+        if seconds > 0:
+            self.lines.append(f"G4 P{fmt(seconds)}")
+            self.seconds += seconds
+
+
+# ---------------------------------------------------------------- 3. Cac khoi
+def gen_box(w, p, g, ox, oy):
+    t, feed, zs, safe = g["tool"], g["feed"], g["zspeed"], g["zsafe"]
+    require(p["dx"] >= t - EPS and p["dy"] >= t - EPS, "Box: DX va DY phai >= duong kinh dao")
+    require(p["direction"] in ("X", "Y"), "Box: Path direction chi nhan X hoac Y")
+    x_hi, x_lo = p["x0"] + ox - t / 2, p["x0"] + ox - p["dx"] + t / 2
+    y_hi, y_lo = p["y0"] + oy - t / 2, p["y0"] + oy - p["dy"] + t / 2
+    step = t * (1 - g["overlap"] / 100)
+    along_x = p["direction"] == "X"
+    a_lo, a_hi = (x_lo, x_hi) if along_x else (y_lo, y_hi)   # truc cat chinh
+    c_lo, c_hi = (y_lo, y_hi) if along_x else (x_lo, x_hi)   # truc buoc ngang
+    cross = spread(c_hi, c_lo, step)
+
+    w.rapid(z=safe)
+    w.rapid(x=x_hi, y=y_hi)
+    w.rapid(z=p["z0"])
+    a = a_hi
+    levels = z_levels(p["z0"], p["dz"], g["zstep"])
+    for k, z in enumerate(levels):
+        w.line(zs, z=z, exact=True)
+        for j, c in enumerate(cross if k % 2 == 0 else cross[::-1]):
+            if j:
+                w.line(feed, **({"y": c} if along_x else {"x": c}))
+            a = a_lo if a == a_hi else a_hi
+            w.line(feed, **({"x": a} if along_x else {"y": a}))
+        w.dwell(g["wait"])
+    if p["smooth"]:
+        w.rapid(z=safe)
+        w.rapid(x=x_hi, y=y_hi)
+        w.rapid(z=p["z0"])
+        for z in levels:
+            w.line(zs, z=z, exact=True)
+            w.line(feed, x=x_lo, exact=True)
+            w.line(feed, y=y_lo, exact=True)
+            w.line(feed, x=x_hi, exact=True)
+            w.line(feed, y=y_hi, exact=True)
+    w.rapid(z=safe)
+
+
+def gen_tube(w, p, g, ox, oy):
+    t, feed, zs, safe = g["tool"], g["feed"], g["zspeed"], g["zsafe"]
+    rmin, rmax = p["rmin"], p["rmax"]
+    require(rmin >= 0, "Tube: Rmin khong duoc am")
+    if rmin > 0:
+        require(rmax - rmin >= t - EPS, "Tube: Rmax - Rmin phai >= duong kinh dao")
+    else:
+        require(rmax >= t / 2 - EPS, "Tube: Rmax phai >= ban kinh dao")
+    cx, cy = p["x0"] + ox, p["y0"] + oy
+    outer = max(rmax - t / 2, 0.0)
+    inner = min(rmin + t / 2, outer)
+    radii = spread(outer, inner, t * (1 - g["overlap"] / 100))
+    mid = cx + (outer + inner) / 2
+
+    w.rapid(z=safe)
+    w.rapid(x=mid, y=cy)
+    w.rapid(z=p["z0"])
+    for z in z_levels(p["z0"], p["dz"], g["zstep"]):
+        w.line(feed, x=mid, y=cy)
+        w.line(zs, z=z, exact=True)
+        for i, r in enumerate(radii):
+            if r < 1e-3:       # lo dung bang dao: chi khoan
+                continue
+            w.line(feed, x=cx + r, y=cy, exact=i > 0)
+            w.helix(feed, cx, cy, r, cw=i > 0, turns=1)  # vong ngoai G3, trong G2
+        w.dwell(g["wait"])
+    w.rapid(z=safe)
+
+
+def parse_points(text):
+    """Moi dong 'N: X, Y' hoac 'N: X, Y, T, R' (so thap phan dung dau cham)."""
+    points = []
+    for number, row in enumerate(text.splitlines(), 1):
+        if not row.strip():
+            continue
+        body = row.split(":", 1)[-1]
+        parts = [s.strip() for s in body.split(",")]
+        require(len(parts) in (2, 4), f"Points dong {number}: can 'X, Y' hoac 'X, Y, T, R'")
+        try:
+            v = [float(s) for s in parts] + [0.0, 0.0]
+        except ValueError:
+            raise ValueError(f"Points dong {number}: co gia tri khong phai so")
+        require(v[2] in (-1, 0, 1), f"Points dong {number}: T chi nhan -1, 0, 1")
+        require(v[2] == 0 or v[3] != 0, f"Points dong {number}: cung tron can R khac 0")
+        points.append((v[0], v[1], int(v[2]), v[3]))
+    require(len(points) >= 2, "Points: can it nhat 2 diem")
+    return points
+
+
+def follow(w, g, segments, z0, dz, invert):
+    """Di theo chuoi doan (x0,y0,x1,y1,T,R) o tung muc Z (dung chung Points va File)."""
+    feed, zs, safe = g["feed"], g["zspeed"], g["zsafe"]
+    start, end = segments[0][:2], segments[-1][2:4]
+    back = [(s[2], s[3], s[0], s[1], -s[4], s[5]) for s in reversed(segments)]
+
+    w.rapid(z=safe)
+    w.rapid(x=start[0], y=start[1])
+    previous, forward = z0, True
+    for z in z_levels(z0, dz, g["zstep"]):
+        path = segments if forward else back
+        if math.dist((w.pos[0], w.pos[1]), path[0][:2]) > EPS:  # duong ho: nhac dao, ve dau
+            w.rapid(z=safe)
+            w.rapid(x=path[0][0], y=path[0][1])
+        if w.pos[2] > previous + EPS:
+            w.rapid(z=min(previous + 0.5, safe))
+        w.line(zs, z=z, exact=True)
+        for _, _, x, y, kind, r in path:
+            if kind == 0:
+                w.line(feed, x=x, y=y)
+            else:
+                w.arc(feed, x, y, r, cw=kind == 1)
+        w.dwell(g["wait"])
+        previous = z
+        if invert:
+            forward = not forward
+    w.rapid(z=safe)
+
+
+def gen_points(w, p, g, ox, oy):
+    pts = parse_points(p["points"])
+    segments = [(a[0] + ox, a[1] + oy, b[0] + ox, b[1] + oy, a[2], a[3])
+                for a, b in zip(pts, pts[1:])]
+    follow(w, g, segments, p["z0"], p["dz"], p["invert"])
+
+
+def read_cur(path):
+    require(os.path.isfile(path), f"Khong tim thay file: {path}")
+    with open(path, encoding="utf-8-sig", errors="replace") as f:
+        rows = [r.strip() for r in f if r.strip()]
+    require(bool(rows), "File .cur rong")
+    n = to_number(rows[0], "So diem trong file", int)
+    require(n >= 2 and len(rows) >= 2 * n + 1, "File .cur thieu du lieu")
+    v = [to_number(r, "Toa do trong file") for r in rows[1:2 * n + 1]]
+    return list(zip(v[:n], v[n:]))
+
+
+def gen_file(w, p, g, ox, oy):
+    pts = read_cur(p["path"])
+    segments = [(a[0] + ox, a[1] + oy, b[0] + ox, b[1] + oy, 0, 0.0)
+                for a, b in zip(pts, pts[1:])]
+    follow(w, g, segments, p["z0"], p["dz"], False)
+
+
+def gen_thread(w, p, g, ox, oy):
+    t, feed, zs, safe = g["tool"], g["feed"], g["zspeed"], g["zsafe"]
+    major, minor, pitch = p["major"], p["minor"], p["pitch"]
+    require(pitch > 0 and p["dr"] > 0 and p["dz"] > 0, "Thread: Pitch, dr, DZ phai > 0")
+    require(major > minor > 0, "Thread: can Major > Minor > 0")
+    require(p["spring"] >= 0, "Thread: so lat vet them khong duoc am")
+    depth = (major - minor) / 2 + p["comp"]          # chieu sau theo BAN KINH
+    require(depth > 0, "Thread: bu do sau lam chieu sau <= 0")
+    n = math.ceil(depth / p["dr"] - EPS)
+    cuts = [min(k * p["dr"], depth) for k in range(1, n + 1)] + [depth] * p["spring"]
+    cx, cy = p["x0"] + ox, p["y0"] + oy
+    if p["female"]:
+        require(minor > t, "Thread trong: dao phai nho hon Minor diameter")
+        base, sign = minor / 2 - t / 2, 1
+        clear = max(base - 0.5, 0.0)
+    else:
+        base, sign = major / 2 + t / 2, -1
+        clear = base + 0.5
+    cw = not p["left"]                               # phai: G2 di xuong
+    z_end = p["z0"] - p["dz"]
+
+    w.rapid(z=safe)
+    w.rapid(x=cx, y=cy)
+    for cut in cuts:
+        r = base + sign * cut
+        require(r > 0.01, "Thread: ban kinh quy dao <= 0, kiem tra Minor va bu do sau")
+        w.rapid(x=cx + clear, y=cy)
+        w.rapid(z=p["z0"])
+        w.line(feed, x=cx + r, y=cy)
+        w.helix(feed, cx, cy, r, cw, p["dz"] / pitch, z_end)
+        k = clear / math.hypot(w.pos[0] - cx, w.pos[1] - cy)   # rut theo huong kinh
+        w.line(feed, x=cx + (w.pos[0] - cx) * k, y=cy + (w.pos[1] - cy) * k)
+        w.rapid(z=safe)
+
+
+GENERATORS = {"box": gen_box, "tube": gen_tube, "points": gen_points,
+              "file": gen_file, "thread": gen_thread}
+
+
+# ---------------------------------------------------------------- 4. Chuong trinh
+def build_program(blocks, description=""):
+    """blocks: list dict {type,name,enabled,params,general}. Tra ve chuoi G-code."""
+    active = [b for b in blocks if b.get("enabled", True)]
+    require(bool(active), "Chua co khoi nao duoc chon")
+    w = Writer()
+    last_safe = None
+    for b in active:
+        try:
+            g = parse_params(GENERAL, b["general"])
+            p = parse_params(FIELDS[b["type"]], b["params"])
+            check_general(g)
+            require(g["zsafe"] > p["z0"], "Z safe phai cao hon Z0")
+            w.raw(ascii_comment(f"Block: {b['name']} - tool {fmt(g['tool'])} mm"))
+            w.raw("G21 G90 G17 G54 G40 G49 G80 G94 G64")
+            if last_safe is not None and g["zsafe"] > last_safe:
+                w.rapid(z=g["zsafe"])
+            w.raw(f"S{fmt(g['spindle'])} M3")
+            w.modal_f = None
+            for i in range(g["repeat"]):
+                GENERATORS[b["type"]](w, p, g, i * g["offx"], i * g["offy"])
+            w.rapid(x=0, y=0)
+            last_safe = g["zsafe"]
+        except ValueError as e:
+            raise ValueError(f"Khoi '{b['name']}': {e}")
+    w.raw("M5")
+    w.raw("M30")
+    head = [ascii_comment(row) for row in description.strip().splitlines()]
+    head.append(";Center tool range:")
+    for i, axis in enumerate("XYZ"):
+        head.append(f";{axis} [mm]: {fmt(w.low[i])} / {fmt(w.high[i])}")
+    head.append(f";Estimated running time: {w.seconds:.0f} s")
+    return "\n".join(head + w.lines) + "\n"
+
+
+# ---------------------------------------------------------------- 5. Luu / nap
+def save_project(path, blocks, description):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"version": 1, "description": description, "blocks": blocks},
+                  f, ensure_ascii=False, indent=1)
+
+
+def load_project(path):
+    """Nap .json moi, hoac file Block Train .txt cua ban VB (kem .des)."""
+    with open(path, encoding="utf-8-sig", errors="replace") as f:
+        text = f.read()
+    if text.lstrip().startswith("{"):
+        data = json.loads(text)
+        return data["blocks"], data.get("description", "")
+    blocks = import_vb(text)
+    des, description = os.path.splitext(path)[0] + ".des", ""
+    if os.path.isfile(des):
+        with open(des, encoding="utf-8-sig", errors="replace") as f:
+            description = f.read()
+    return blocks, description
+
+
+def import_vb(text):
+    rows = text.splitlines()
+    count = to_number(rows[0], "So khoi", int)
+    size = 1 + 150 + 500
+    require(len(rows) >= 1 + count * size, "File Block Train bi thieu du lieu")
+    blocks = []
+    for i in range(count):
+        chunk = rows[1 + i * size: 1 + (i + 1) * size]
+        name = chunk[0]
+        gp = [to_number(s or 0, "GeneralPara") for s in chunk[1:151]]
+        bp = [to_number(s or 0, "BlockPara") for s in chunk[151:]]
+        general = {"tool": gp[1], "feed": gp[2], "spindle": gp[3], "overlap": gp[4] * 100,
+                   "zstep": gp[5], "repeat": int(gp[9]) or 1, "offx": gp[10],
+                   "offy": gp[11], "zsafe": gp[12], "wait": gp[13], "zspeed": gp[14]}
+        kind = ["box", "tube", "points", "file", "thread"][int(bp[0])]
+        if kind == "box":
+            require(bp[7] in (0, 1), f"Khoi '{name}': huong chay chua duoc ho tro")
+            params = {"x0": bp[1], "y0": bp[2], "z0": bp[3], "dx": bp[4], "dy": bp[5],
+                      "dz": bp[6], "direction": "XY"[int(bp[7])], "smooth": bp[8] == 1}
+        elif kind == "tube":
+            params = dict(zip(("x0", "y0", "z0", "rmin", "rmax", "dz"), bp[1:7]))
+        elif kind == "points":
+            n = int(bp[1])
+            require(0 < n <= 100, f"Khoi '{name}': so diem khong hop le")
+            table = "".join(
+                f"{j + 1}: {fmt(bp[10 + 2 * j])}, {fmt(bp[11 + 2 * j])}, "
+                f"{int(bp[10 + 2 * n + j])}, {fmt(bp[10 + 3 * n + j])}\n" for j in range(n))
+            params = {"z0": bp[4], "dz": bp[2], "invert": bp[3] == 1, "points": table}
+        elif kind == "file":
+            length = int(bp[11])
+            params = {"z0": bp[3], "dz": bp[4],
+                      "path": "".join(chr(int(c)) for c in bp[12:12 + length])}
+        else:
+            params = {"pitch": bp[1], "minor": bp[3], "major": bp[4], "female": bp[5] == -1,
+                      "z0": bp[6], "dz": bp[7], "left": bp[8] == -1, "dr": bp[9],
+                      "x0": bp[10], "y0": bp[11], "comp": 0.0, "spring": 0}
+        blocks.append({"type": kind, "name": name, "enabled": True,
+                       "params": params, "general": general})
+    return blocks
+
+
+def safe_filename(name):
+    return re.sub(r"[^\w .-]", "_", name).strip() or "block"

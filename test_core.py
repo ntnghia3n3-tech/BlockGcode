@@ -1,0 +1,48 @@
+"""Kiem tra nhanh phan loi: python3 test_core.py"""
+import math, re
+from core import *
+
+def block(kind, gen=None, **params):
+    g = {k: d for k, _, d in GENERAL}; g.update(gen or {})
+    p = {k: d for k, _, d in FIELDS[kind]}; p.update(params)
+    return {"type": kind, "name": "Khối (thử) đ", "enabled": True, "params": p, "general": g}
+
+def moves(code):
+    pos = {"X": 0.0, "Y": 0.0, "Z": 7.0}
+    for line in code.splitlines():
+        m = re.match(r"G([0-3])( G9)? ", line)
+        if not m: continue
+        old = dict(pos)
+        for a, v in re.findall(r"([XYZ])(-?[\d.]+)", line): pos[a] = float(v)
+        r = re.search(r" R(-?[\d.]+)", line)
+        yield int(m[1]), old, dict(pos), float(r[1]) if r else None
+
+def check(code):
+    assert code.isascii()
+    for line in code.splitlines():
+        assert "(" not in line, line
+        assert len(re.findall(r"\bG[0-3]\b", line)) <= 1, line
+    for c, a, b, r in moves(code):
+        if c >= 2:
+            arc_center(a["X"], a["Y"], b["X"], b["Y"], r, c == 2)
+
+# Box: cac bo so tung lam vong lap treo
+for tool, ov, dy, d in [(2, 30, 23, "X"), (2, 40, 14, "X"), (2, 40, 20, "Y"), (3.175, 70, 17, "Y")]:
+    check(build_program([block("box", {"tool": tool, "overlap": ov, "zstep": 0.3}, dx=dy, dy=dy, direction=d)]))
+check(build_program([block("tube", {"tool": 3.175, "repeat": 3, "offx": 20, "wait": 2}, rmax=8, rmin=2)]))
+check(build_program([block("tube", {"tool": 4}, rmax=2)]))
+pts = "1: 0,0,0,0\n2: 10,0,1,5\n3: 10,10\n4: 0,10,-1,-6\n5: 0,0"
+for inv in (False, True):
+    check(build_program([block("points", points=pts, invert=inv, dz=0.3)]))
+open("t.cur", "w").write("3\n0\n5\n5\n0\n0\n5\n")
+check(build_program([block("file", {"repeat": 2, "offy": 10}, path="t.cur")]))
+for female in (False, True):
+    for left in (False, True):
+        code = build_program([block("thread", {"tool": 4}, major=20, minor=17, pitch=2.5, dz=6,
+                                    female=female, left=left)])
+        check(code)
+        radii = [math.hypot(b["X"], b["Y"]) for c, a, b, r in moves(code) if c >= 2]
+        want = 20/2 - 2 if female else 17/2 + 2
+        assert abs((max if female else min)(radii) - want) < 1e-3
+        assert abs(min(b["Z"] for _, _, b, _ in moves(code)) + 6) < 1e-6
+print("OK")
