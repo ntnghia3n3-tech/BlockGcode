@@ -24,7 +24,7 @@ Python 3.8+, chỉ thư viện chuẩn (Tkinter). `tools/draw_thread.py` cần P
 | `run.bat` | Chạy trên Windows (CRLF, chỉ ASCII) |
 | `viewer.py` | `Viewer`: xem 3D; `rotate`, `clip_below` là hàm thuần |
 | `test_core.py` | Kiểm tra phần lõi: `python test_core.py` (in `OK` và `OK ve`) |
-| `assets/` | Hình minh hoạ trong các tab |
+| `assets/` | Hình minh hoạ trong các tab, cao đúng 230 px (cao hơn sẽ bị thu nhỏ theo hệ số nguyên) |
 
 Luồng dữ liệu: ô nhập -> `dict` khối -> `gen_*` gọi `Writer` -> `Writer.lines` (G-code) và `Writer.trace` (để vẽ).
 

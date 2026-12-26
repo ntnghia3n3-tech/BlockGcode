@@ -5,7 +5,6 @@ Mục mới ghi tiếp vào cuối. Mục đã xong thì xoá và cập nhật R
 
 ## Ghi ngày 2026-12-26
 
-1. **Hình minh hoạ Box, Tube, Points quá nhỏ.** Hình Thread cỡ hiện tại là ổn.
 2. **Thêm lựa chọn cách đi dao.**
    - Ăn sâu: chạy xoắn ốc xuống (helix), hoặc nhấn thẳng xuống.
    - Chạy ngang trong mặt XY: thẳng (Box, Points, From File), cong (Tube, Thread), helix (Box, Tube).
