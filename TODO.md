@@ -13,7 +13,6 @@ Mục mới ghi tiếp vào cuối. Mục đã xong thì xoá và cập nhật R
 3. **Hiển thị 3D vẽ thêm đường biên của khối bị cắt**, tính cả góc lượn do dao tròn.
 4. **Hai ngôn ngữ giao diện, Việt hoặc Anh**, thống nhất trên toàn bộ GUI (kể cả cửa sổ 3D và Log).
 5. **Mỗi tham số có chú giải** hiện ra khi để chuột lâu trên đó.
-6. **File batch (`.bat`) để chạy chương trình** trên Windows.
 
 ## Lưu ý kỹ thuật
 

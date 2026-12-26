@@ -8,6 +8,8 @@ Cần Python 3.8 trở lên. Trên Windows, khi cài nhớ giữ mục "tcl/tk".
 
     python blockgcode.py
 
+Trên Windows, chỉ cần nhấp đúp vào `run.bat`.
+
 ## Một lượt làm việc
 
 1. Nhập thông số chung bên trái, chọn tab khối, nhập kích thước, bấm `+`.
@@ -70,6 +72,7 @@ Lưu ý: hình dạng rãnh ren phụ thuộc hình dạng mũi dao. `Tool (mm)`
 |---|---|
 | `core.py` | Tham số, sinh G-code cho 5 loại khối, lưu/nạp |
 | `blockgcode.py` | Giao diện chính |
+| `run.bat` | Chạy chương trình trên Windows |
 | `viewer.py` | Cửa sổ xem đường tâm dao 3D |
 | `test_core.py` | Kiểm tra nhanh: `python test_core.py` |
 | `assets/` | Hình minh hoạ |

@@ -21,6 +21,7 @@ Python 3.8+, chỉ thư viện chuẩn (Tkinter). `tools/draw_thread.py` cần P
 |---|---|
 | `core.py` | Bảng tham số `GENERAL`, `FIELDS` -> `Writer` -> `gen_*` -> `build_program`, `toolpath` -> lưu/nạp |
 | `blockgcode.py` | `App`: giao diện chính, Block Train, Log |
+| `run.bat` | Chạy trên Windows (CRLF, chỉ ASCII) |
 | `viewer.py` | `Viewer`: xem 3D; `rotate`, `clip_below` là hàm thuần |
 | `test_core.py` | Kiểm tra phần lõi: `python test_core.py` (in `OK` và `OK ve`) |
 | `assets/` | Hình minh hoạ trong các tab |
