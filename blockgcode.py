@@ -21,7 +21,7 @@ PICTURES = {"box": "box.png", "tube": "tube.png", "points": "points.png",
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Block Gcode Generator (Python) - NBP Team (IOP)")
+        self.title(f"Block Gcode Generator {core.VERSION} (Python) - NBP Team (IOP)")
         self.blocks, self.gcode, self.images = [], "", []
         self.view = None
         self.blinking = False

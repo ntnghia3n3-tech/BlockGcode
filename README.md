@@ -1,5 +1,7 @@
 # Block Gcode Generator (bản Python)
 
+Số bản hiện trên tiêu đề cửa sổ. Các thay đổi của từng bản ghi trong [CHANGELOG.md](CHANGELOG.md).
+
 Chuyển từ bản VB.NET (Form1.vb, 250911). Dành cho Mach3/Mach4, đơn vị mm.
 
 ## Cách chạy

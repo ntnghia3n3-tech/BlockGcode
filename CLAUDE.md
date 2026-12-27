@@ -46,6 +46,7 @@ Kiểu của giá trị mặc định (float, int, bool, str) quyết định ki
 - So sánh số thực bằng dung sai (`EPS`), không dùng `==` để điều khiển vòng lặp. Dùng `z_levels` và `spread`. Bản VB từng treo vì lỗi này.
 - Đầu vào sai thì `raise ValueError` với thông báo rõ. Giao diện ghi vào tab Log và nhấp nháy đèn đến khi mở Log. Không popup, không nuốt lỗi.
 - Sửa mã thì cập nhật `README.md`, file này, và chạy `test_core.py`.
+- Mỗi lần đưa bản mới lên GitHub: tăng `VERSION` trong `core.py` (0.1, 0.2, ...), thêm mục vào `CHANGELOG.md`, gắn nhãn git `v<số>`.
 - Mọi chữ người dùng thấy viết thành `tr("tiếng Việt có dấu", "English")`; nhãn tham số và chú giải là cặp `(Việt, Anh)`.
   Gọi `tr` lúc dùng, không gọi ở mức module. G-code không phụ thuộc ngôn ngữ (tên khối và mô tả được bỏ dấu).
   Đổi ngôn ngữ = `App.set_language` dựng lại toàn bộ widget; thêm trạng thái mới trong GUI thì phải giữ lại ở đó.
