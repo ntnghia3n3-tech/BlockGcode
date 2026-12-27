@@ -22,10 +22,11 @@ Python 3.8+, chỉ thư viện chuẩn (Tkinter). `tools/draw_thread.py` cần P
 | `core.py` | Bảng tham số `GENERAL`, `FIELDS` -> `Writer` -> `gen_*` -> `build_program`, `toolpath` -> lưu/nạp |
 | `blockgcode.py` | `App`: giao diện chính, Block Train, Log |
 | `run.bat` | Chạy trên Windows (CRLF, chỉ ASCII) |
+| `lang.py` | `tr(vi, en)`, `current`, `load/save` (`~/.blockgcode.json`) |
 | `tooltips.py` | Bảng `TEXT` chú giải (khoá `nhóm.tham_số` hoặc `tham_số`). Thêm tham số thì phải thêm chú giải, nếu không GUI báo lỗi khi mở |
 | `outline.py` | `contours` (lưới khoảng cách + marching squares, ô lưới bán kính/12), `wireframe` |
 | `viewer.py` | `Viewer`: xem 3D; `rotate`, `clip_below` là hàm thuần |
-| `test_core.py` | Kiểm tra phần lõi: `python test_core.py` (in `OK` và `OK ve`) |
+| `test_core.py` | Kiểm tra phần lõi: `python test_core.py` (in `OK`, `OK ve`, `OK bien`, `OK ngon ngu`) |
 | `assets/` | Hình minh hoạ trong các tab, cao đúng 230 px (cao hơn sẽ bị thu nhỏ theo hệ số nguyên) |
 
 Luồng dữ liệu: ô nhập -> `dict` khối -> `gen_*` gọi `Writer` -> `Writer.lines` (G-code) và `Writer.trace` (để vẽ).
@@ -45,7 +46,9 @@ Kiểu của giá trị mặc định (float, int, bool, str) quyết định ki
 - So sánh số thực bằng dung sai (`EPS`), không dùng `==` để điều khiển vòng lặp. Dùng `z_levels` và `spread`. Bản VB từng treo vì lỗi này.
 - Đầu vào sai thì `raise ValueError` với thông báo rõ. Giao diện ghi vào tab Log và nhấp nháy đèn đến khi mở Log. Không popup, không nuốt lỗi.
 - Sửa mã thì cập nhật `README.md`, file này, và chạy `test_core.py`.
-- Chữ trong giao diện và thông báo lỗi hiện viết tiếng Việt không dấu hoặc tiếng Anh.
+- Mọi chữ người dùng thấy viết thành `tr("tiếng Việt có dấu", "English")`; nhãn tham số và chú giải là cặp `(Việt, Anh)`.
+  Gọi `tr` lúc dùng, không gọi ở mức module. G-code không phụ thuộc ngôn ngữ (tên khối và mô tả được bỏ dấu).
+  Đổi ngôn ngữ = `App.set_language` dựng lại toàn bộ widget; thêm trạng thái mới trong GUI thì phải giữ lại ở đó.
 
 ## 4. Từng loại khối (toạ độ là tâm dao, T = đường kính dao)
 

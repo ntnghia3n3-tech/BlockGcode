@@ -10,14 +10,19 @@ Cần Python 3.8 trở lên. Trên Windows, khi cài nhớ giữ mục "tcl/tk".
 
 Trên Windows, chỉ cần nhấp đúp vào `run.bat`.
 
+## Ngôn ngữ
+
+Chọn `Tiếng Việt` hoặc `English` ở góc trên bên phải. Giao diện đổi ngay, những gì đang nhập được giữ nguyên, và lần mở sau vẫn dùng ngôn ngữ đó (lưu ở `.blockgcode.json` trong thư mục người dùng).
+Dòng nhật ký đã ghi, tên khối đã thêm vào danh sách và G-code không bị dịch. Tên nút dưới đây là tên tiếng Việt.
+
 ## Một lượt làm việc
 
 1. Nhập thông số chung bên trái, chọn tab khối, nhập kích thước, bấm `+`.
-2. Khối vào Block Train. Bấm ô `[x]` để bật/tắt. Chọn dòng để Update, `-`, Up, Down.
-3. Bấm `G code`, xem kết quả, rồi bấm `Save` để lưu file `.ncc`.
-4. `Save Blocks` lưu thiết kế vào một file `.json`. `Load Blocks` đọc được cả file `.txt` (và `.des`) của bản VB.
+2. Khối vào Danh sách khối. Bấm ô `[x]` để bật/tắt. Chọn dòng để Cập nhật, `-`, Lên, Xuống.
+3. Bấm `Tạo G-code`, xem kết quả, rồi bấm `Lưu G-code` để lưu file `.ncc`.
+4. `Lưu khối` lưu thiết kế vào một file `.json`. `Nạp khối` đọc được cả file `.txt` (và `.des`) của bản VB.
 
-Lỗi được ghi vào tab Log. Đèn đỏ góc phải nhấp nháy đến khi mở Log.
+Lỗi được ghi vào tab Nhật ký. Đèn đỏ góc phải nhấp nháy đến khi mở tab này.
 
 Để chuột khoảng nửa giây trên tên hoặc ô nhập để đọc chú giải.
 
@@ -28,9 +33,9 @@ Bấm `Xem 3D`. Mỗi khối một màu. Đánh dấu khối cần vẽ ở cộ
 - Kéo chuột trái để xoay, chuột phải để di chuyển, cuộn để phóng to.
 - `Phóng đại trục Z`: lớp cắt rất mỏng so với bề rộng, nên kéo lên để nhìn rõ. Khi đó hình không còn đúng tỉ lệ.
 - `Chỉ vẽ từ Z này trở lên`: kéo để bỏ các lớp sâu.
-- Sau khi sửa Block Train, bấm `Vẽ lại`.
+- Sau khi sửa danh sách khối, bấm `Vẽ lại`.
 
-Mỗi khối chọn một trong hai cách vẽ. `Duong dao`: đường tâm dao. `Bien`: khung vùng bị cắt (mặt trên, mặt đáy, cạnh đứng), tính bằng cách quét hình tròn đường kính dao, nên thấy được góc lượn. Với ren, biên chỉ là vùng dao quét qua, không phải biên dạng ren.
+Mỗi khối chọn một trong hai cách vẽ. `Đường dao`: đường tâm dao. `Biên`: khung vùng bị cắt (mặt trên, mặt đáy, cạnh đứng), tính bằng cách quét hình tròn đường kính dao, nên thấy được góc lượn. Với ren, biên chỉ là vùng dao quét qua, không phải biên dạng ren.
 
 Cửa sổ vẽ riêng từng khối, nên không có đường chạy nối giữa hai khối.
 
@@ -65,10 +70,10 @@ Kiểm tra cả đơn vị của lệnh `G4 P` trong Mach3 (giây hay mili giây
 
 ## Chỉnh ren cho vừa
 
-`Bu do sau` là lượng ăn thêm theo bán kính. Số dương làm ren ngoài nhỏ đi, ren trong rộng ra, nên lắp lỏng hơn.
-Gợi ý: để 0, cắt thử, nếu chặt thì tăng mỗi lần 0.05 mm. Dao bị đẩy lệch khi cắt thì thêm 1 đến 2 `lat vet`.
+`Bù độ sâu` là lượng ăn thêm theo bán kính. Số dương làm ren ngoài nhỏ đi, ren trong rộng ra, nên lắp lỏng hơn.
+Gợi ý: để 0, cắt thử, nếu chặt thì tăng mỗi lần 0.05 mm. Dao bị đẩy lệch khi cắt thì thêm 1 đến 2 `Số lát vét thêm`.
 
-Lưu ý: hình dạng rãnh ren phụ thuộc hình dạng mũi dao. `Tool (mm)` phải là đường kính tại đỉnh lưỡi, nên đo bằng thước hoặc kính hiển vi.
+Lưu ý: hình dạng rãnh ren phụ thuộc hình dạng mũi dao. `Đường kính dao (mm)` phải là đường kính tại đỉnh lưỡi, nên đo bằng thước hoặc kính hiển vi.
 
 ## Cấu trúc mã
 
@@ -77,6 +82,7 @@ Lưu ý: hình dạng rãnh ren phụ thuộc hình dạng mũi dao. `Tool (mm)`
 | `core.py` | Tham số, sinh G-code cho 5 loại khối, lưu/nạp |
 | `blockgcode.py` | Giao diện chính |
 | `run.bat` | Chạy chương trình trên Windows |
+| `lang.py` | Hai ngôn ngữ Việt / Anh |
 | `tooltips.py` | Chú giải tham số |
 | `outline.py` | Tính biên vùng cắt |
 | `viewer.py` | Cửa sổ xem đường tâm dao 3D |

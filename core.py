@@ -9,41 +9,52 @@ import os
 import re
 import unicodedata
 
+from lang import tr
+
 EPS = 1e-6
 
 # ---------------------------------------------------------------- 1. Tham so
-GENERAL = [  # (khoa, nhan, mac dinh)
-    ("tool", "Tool (mm)", 4.0),
-    ("feed", "Feed rate (mm/min)", 250.0),
-    ("zspeed", "Z speed (mm/min)", 60.0),
-    ("spindle", "Spindle (rpm)", 5000.0),
-    ("overlap", "Overlap (%)", 50.0),
-    ("zstep", "Z step (mm)", 0.1),
-    ("zsafe", "Z safe", 7.0),
-    ("repeat", "Repeat", 1),
-    ("offx", "Offset X", 0.0),
-    ("offy", "Offset Y", 0.0),
-    ("wait", "Wait for cooling (s)", 0.0),
+GENERAL = [  # (khoa, (nhan Viet, nhan Anh), mac dinh)
+    ("tool", ("Đường kính dao (mm)", "Tool diameter (mm)"), 4.0),
+    ("feed", ("Tốc độ cắt (mm/phút)", "Feed rate (mm/min)"), 250.0),
+    ("zspeed", ("Tốc độ hạ Z (mm/phút)", "Z speed (mm/min)"), 60.0),
+    ("spindle", ("Trục chính (vòng/phút)", "Spindle (rpm)"), 5000.0),
+    ("overlap", ("Chồng đường (%)", "Overlap (%)"), 50.0),
+    ("zstep", ("Bước Z (mm)", "Z step (mm)"), 0.1),
+    ("zsafe", ("Z an toàn (mm)", "Safe Z (mm)"), 7.0),
+    ("repeat", ("Số lần lặp", "Repeat"), 1),
+    ("offx", ("Dời X (mm)", "Offset X (mm)"), 0.0),
+    ("offy", ("Dời Y (mm)", "Offset Y (mm)"), 0.0),
+    ("wait", ("Chờ nguội (s)", "Cooling wait (s)"), 0.0),
 ]
 
+_X0, _Y0, _Z0 = ("x0", ("X0 (mm)",) * 2, 0.0), ("y0", ("Y0 (mm)",) * 2, 0.0), ("z0", ("Z0 (mm)",) * 2, 0.0)
+_DZ = ("Chiều sâu DZ (mm)", "Depth DZ (mm)")
 FIELDS = {
-    "box": [("x0", "X0 (mm)", 0.0), ("y0", "Y0 (mm)", 0.0), ("z0", "Z0 (mm)", 0.0),
-            ("dx", "DX (mm)", 20.0), ("dy", "DY (mm)", 15.0), ("dz", "DZ (mm)", 1.0),
-            ("direction", "Path direction", "X"), ("smooth", "Outline smooth", True)],
-    "tube": [("x0", "X0 (mm)", 0.0), ("y0", "Y0 (mm)", 0.0), ("z0", "Z0 (mm)", 0.0),
-             ("rmin", "Rmin (mm)", 0.0), ("rmax", "Rmax (mm)", 6.0), ("dz", "DZ (mm)", 1.0)],
-    "points": [("z0", "Z0 (mm)", 0.0), ("dz", "DZ (mm)", 0.1), ("invert", "Invert", False),
-               ("points", "N: X, Y, T, R", "1: 2, 5.5\n2: 4, 3\n")],
-    "file": [("path", "File .cur", ""), ("z0", "Z0 (mm)", 0.0), ("dz", "DZ (mm)", 1.0)],
-    "thread": [("x0", "X0 (mm)", 0.0), ("y0", "Y0 (mm)", 0.0), ("z0", "Z0 (mm)", 0.0),
-               ("dz", "DZ (mm)", 3.0), ("pitch", "Pitch (mm)", 1.0),
-               ("minor", "Minor diameter (mm)", 7.0), ("major", "Major diameter (mm)", 8.0),
-               ("dr", "dr - do sau moi lat (mm)", 0.1),
-               ("comp", "Bu do sau (+ cat sau hon)", 0.0),
-               ("spring", "So lat vet them", 0),
-               ("female", "Female (ren trong)", False), ("left", "Left hand (ren trai)", False)],
+    "box": [_X0, _Y0, _Z0, ("dx", ("DX (mm)",) * 2, 20.0), ("dy", ("DY (mm)",) * 2, 15.0),
+            ("dz", _DZ, 1.0), ("direction", ("Hướng cắt", "Path direction"), "X"),
+            ("smooth", ("Chạy mịn thành", "Smooth outline"), True)],
+    "tube": [_X0, _Y0, _Z0, ("rmin", ("Rmin (mm)",) * 2, 0.0), ("rmax", ("Rmax (mm)",) * 2, 6.0),
+             ("dz", _DZ, 1.0)],
+    "points": [_Z0, ("dz", _DZ, 0.1), ("invert", ("Đảo chiều mỗi lớp", "Reverse each layer"), False),
+               ("points", ("N: X, Y, T, R",) * 2, "1: 2, 5.5\n2: 4, 3\n")],
+    "file": [("path", ("File .cur", ".cur file"), ""), _Z0, ("dz", _DZ, 1.0)],
+    "thread": [_X0, _Y0, _Z0, ("dz", ("Chiều dài ren DZ (mm)", "Thread length DZ (mm)"), 3.0),
+               ("pitch", ("Bước ren (mm)", "Pitch (mm)"), 1.0),
+               ("minor", ("Đường kính chân (mm)", "Minor diameter (mm)"), 7.0),
+               ("major", ("Đường kính đỉnh (mm)", "Major diameter (mm)"), 8.0),
+               ("dr", ("Ăn thêm mỗi lát dr (mm)", "Cut per pass dr (mm)"), 0.1),
+               ("comp", ("Bù độ sâu (mm)", "Depth compensation (mm)"), 0.0),
+               ("spring", ("Số lát vét thêm", "Spring passes"), 0),
+               ("female", ("Ren trong", "Female (internal)"), False),
+               ("left", ("Ren trái", "Left hand"), False)],
 }
-TITLES = {"box": "Box", "tube": "Tube", "points": "Points", "file": "From File", "thread": "Thread"}
+TITLES = {"box": ("Hộp", "Box"), "tube": ("Ống", "Tube"), "points": ("Điểm", "Points"),
+          "file": ("Từ file", "From file"), "thread": ("Ren", "Thread")}
+
+
+def title(kind):
+    return tr(*TITLES[kind])
 
 
 def to_number(text, label, kind=float):
@@ -51,12 +62,12 @@ def to_number(text, label, kind=float):
     try:
         v = float(str(text).strip().replace(",", "."))
     except ValueError:
-        raise ValueError(f"{label}: '{text}' khong phai la so")
+        raise ValueError(tr(f"{label}: '{text}' không phải là số", f"{label}: '{text}' is not a number"))
     if not math.isfinite(v):
-        raise ValueError(f"{label}: gia tri khong hop le")
+        raise ValueError(tr(f"{label}: giá trị không hợp lệ", f"{label}: invalid value"))
     if kind is int:
         if v != int(v):
-            raise ValueError(f"{label}: phai la so nguyen")
+            raise ValueError(tr(f"{label}: phải là số nguyên", f"{label}: must be a whole number"))
         return int(v)
     return v
 
@@ -68,7 +79,7 @@ def parse_params(spec, raw):
         if isinstance(default, (bool, str)):
             out[key] = type(default)(value)
         else:
-            out[key] = to_number(value, label, type(default))
+            out[key] = to_number(value, tr(*label), type(default))
     return out
 
 
@@ -79,15 +90,15 @@ def require(condition, message):
 
 def check_general(g):
     for key in ("tool", "feed", "zspeed", "spindle", "zstep"):
-        require(g[key] > 0, f"{key} phai > 0")
-    require(0 <= g["overlap"] < 100, "Overlap phai tu 0 den duoi 100 %")
-    require(g["repeat"] >= 1, "Repeat phai >= 1")
-    require(g["wait"] >= 0, "Wait for cooling khong duoc am")
+        require(g[key] > 0, tr(f"{key} phải > 0", f"{key} must be > 0"))
+    require(0 <= g["overlap"] < 100, tr("Chồng đường phải từ 0 đến dưới 100 %", "Overlap must be from 0 to below 100 %"))
+    require(g["repeat"] >= 1, tr("Số lần lặp phải >= 1", "Repeat must be >= 1"))
+    require(g["wait"] >= 0, tr("Thời gian chờ nguội không được âm", "Cooling wait must not be negative"))
 
 
 def z_levels(z0, dz, step):
     """Cac muc Z tu tren xuong; muc cuoi dung bang z0 - dz."""
-    require(dz > 0, "DZ phai > 0")
+    require(dz > 0, tr("DZ phải > 0", "DZ must be > 0"))
     n = math.ceil(dz / step - EPS)
     return [z0 - min(i * step, dz) for i in range(1, n + 1)]
 
@@ -116,9 +127,10 @@ def arc_center(x0, y0, x1, y1, r, cw):
     """Tam cung cho dang R: R>0 cung <= 180 do, R<0 cung > 180 do."""
     dx, dy = x1 - x0, y1 - y0
     chord = math.hypot(dx, dy)
-    require(chord > EPS, "Cung tron co diem dau trung diem cuoi")
+    require(chord > EPS, tr("Cung tròn có điểm đầu trùng điểm cuối", "Arc start and end points are the same"))
     require(abs(r) >= chord / 2 - 1e-4,
-            f"Ban kinh {fmt(abs(r))} nho hon nua day cung {fmt(chord / 2)}")
+            tr(f"Bán kính {fmt(abs(r))} nhỏ hơn nửa dây cung {fmt(chord / 2)}",
+               f"Radius {fmt(abs(r))} is smaller than half the chord {fmt(chord / 2)}"))
     h = math.sqrt(max(r * r - chord * chord / 4, 0.0))
     side = (-1 if cw else 1) * (1 if r > 0 else -1)
     return (x0 + dx / 2 - side * h * dy / chord, y0 + dy / 2 + side * h * dx / chord)
@@ -217,8 +229,10 @@ class Writer:
 # ---------------------------------------------------------------- 3. Cac khoi
 def gen_box(w, p, g, ox, oy):
     t, feed, zs, safe = g["tool"], g["feed"], g["zspeed"], g["zsafe"]
-    require(p["dx"] >= t - EPS and p["dy"] >= t - EPS, "Box: DX va DY phai >= duong kinh dao")
-    require(p["direction"] in ("X", "Y"), "Box: Path direction chi nhan X hoac Y")
+    require(p["dx"] >= t - EPS and p["dy"] >= t - EPS, tr("Hộp: DX và DY phải >= đường kính dao",
+                                                 "Box: DX and DY must be >= tool diameter"))
+    require(p["direction"] in ("X", "Y"), tr("Hộp: hướng cắt chỉ nhận X hoặc Y",
+                                           "Box: path direction must be X or Y"))
     x_hi, x_lo = p["x0"] + ox - t / 2, p["x0"] + ox - p["dx"] + t / 2
     y_hi, y_lo = p["y0"] + oy - t / 2, p["y0"] + oy - p["dy"] + t / 2
     step = t * (1 - g["overlap"] / 100)
@@ -256,11 +270,13 @@ def gen_box(w, p, g, ox, oy):
 def gen_tube(w, p, g, ox, oy):
     t, feed, zs, safe = g["tool"], g["feed"], g["zspeed"], g["zsafe"]
     rmin, rmax = p["rmin"], p["rmax"]
-    require(rmin >= 0, "Tube: Rmin khong duoc am")
+    require(rmin >= 0, tr("Ống: Rmin không được âm", "Tube: Rmin must not be negative"))
     if rmin > 0:
-        require(rmax - rmin >= t - EPS, "Tube: Rmax - Rmin phai >= duong kinh dao")
+        require(rmax - rmin >= t - EPS, tr("Ống: Rmax - Rmin phải >= đường kính dao",
+                                          "Tube: Rmax - Rmin must be >= tool diameter"))
     else:
-        require(rmax >= t / 2 - EPS, "Tube: Rmax phai >= ban kinh dao")
+        require(rmax >= t / 2 - EPS, tr("Ống: Rmax phải >= bán kính dao",
+                                       "Tube: Rmax must be >= tool radius"))
     cx, cy = p["x0"] + ox, p["y0"] + oy
     outer = max(rmax - t / 2, 0.0)
     inner = min(rmin + t / 2, outer)
@@ -290,15 +306,19 @@ def parse_points(text):
             continue
         body = row.split(":", 1)[-1]
         parts = [s.strip() for s in body.split(",")]
-        require(len(parts) in (2, 4), f"Points dong {number}: can 'X, Y' hoac 'X, Y, T, R'")
+        require(len(parts) in (2, 4), tr(f"Điểm dòng {number}: cần 'X, Y' hoặc 'X, Y, T, R'",
+                                          f"Points line {number}: need 'X, Y' or 'X, Y, T, R'"))
         try:
             v = [float(s) for s in parts] + [0.0, 0.0]
         except ValueError:
-            raise ValueError(f"Points dong {number}: co gia tri khong phai so")
-        require(v[2] in (-1, 0, 1), f"Points dong {number}: T chi nhan -1, 0, 1")
-        require(v[2] == 0 or v[3] != 0, f"Points dong {number}: cung tron can R khac 0")
+            raise ValueError(tr(f"Điểm dòng {number}: có giá trị không phải số",
+                                f"Points line {number}: a value is not a number"))
+        require(v[2] in (-1, 0, 1), tr(f"Điểm dòng {number}: T chỉ nhận -1, 0, 1",
+                                      f"Points line {number}: T must be -1, 0 or 1"))
+        require(v[2] == 0 or v[3] != 0, tr(f"Điểm dòng {number}: cung tròn cần R khác 0",
+                                            f"Points line {number}: an arc needs R not 0"))
         points.append((v[0], v[1], int(v[2]), v[3]))
-    require(len(points) >= 2, "Points: can it nhat 2 diem")
+    require(len(points) >= 2, tr("Điểm: cần ít nhất 2 điểm", "Points: need at least 2 points"))
     return points
 
 
@@ -339,13 +359,13 @@ def gen_points(w, p, g, ox, oy):
 
 
 def read_cur(path):
-    require(os.path.isfile(path), f"Khong tim thay file: {path}")
+    require(os.path.isfile(path), tr(f"Không tìm thấy file: {path}", f"File not found: {path}"))
     with open(path, encoding="utf-8-sig", errors="replace") as f:
         rows = [r.strip() for r in f if r.strip()]
-    require(bool(rows), "File .cur rong")
-    n = to_number(rows[0], "So diem trong file", int)
-    require(n >= 2 and len(rows) >= 2 * n + 1, "File .cur thieu du lieu")
-    v = [to_number(r, "Toa do trong file") for r in rows[1:2 * n + 1]]
+    require(bool(rows), tr("File .cur rỗng", "The .cur file is empty"))
+    n = to_number(rows[0], tr("Số điểm trong file", "Point count in file"), int)
+    require(n >= 2 and len(rows) >= 2 * n + 1, tr("File .cur thiếu dữ liệu", "The .cur file is missing data"))
+    v = [to_number(r, tr("Toạ độ trong file", "Coordinate in file")) for r in rows[1:2 * n + 1]]
     return list(zip(v[:n], v[n:]))
 
 
@@ -359,16 +379,21 @@ def gen_file(w, p, g, ox, oy):
 def gen_thread(w, p, g, ox, oy):
     t, feed, zs, safe = g["tool"], g["feed"], g["zspeed"], g["zsafe"]
     major, minor, pitch = p["major"], p["minor"], p["pitch"]
-    require(pitch > 0 and p["dr"] > 0 and p["dz"] > 0, "Thread: Pitch, dr, DZ phai > 0")
-    require(major > minor > 0, "Thread: can Major > Minor > 0")
-    require(p["spring"] >= 0, "Thread: so lat vet them khong duoc am")
+    require(pitch > 0 and p["dr"] > 0 and p["dz"] > 0, tr("Ren: bước ren, dr, DZ phải > 0",
+                                                        "Thread: pitch, dr, DZ must be > 0"))
+    require(major > minor > 0, tr("Ren: cần đường kính đỉnh > chân > 0",
+                               "Thread: need major > minor > 0"))
+    require(p["spring"] >= 0, tr("Ren: số lát vét thêm không được âm",
+                              "Thread: spring passes must not be negative"))
     depth = (major - minor) / 2 + p["comp"]          # chieu sau theo BAN KINH
-    require(depth > 0, "Thread: bu do sau lam chieu sau <= 0")
+    require(depth > 0, tr("Ren: bù độ sâu làm chiều sâu <= 0",
+                       "Thread: compensation makes depth <= 0"))
     n = math.ceil(depth / p["dr"] - EPS)
     cuts = [min(k * p["dr"], depth) for k in range(1, n + 1)] + [depth] * p["spring"]
     cx, cy = p["x0"] + ox, p["y0"] + oy
     if p["female"]:
-        require(minor > t, "Thread trong: dao phai nho hon Minor diameter")
+        require(minor > t, tr("Ren trong: dao phải nhỏ hơn đường kính chân",
+                                  "Internal thread: tool must be smaller than minor diameter"))
         base, sign = minor / 2 - t / 2, 1
         clear = max(base - 0.5, 0.0)
     else:
@@ -381,7 +406,8 @@ def gen_thread(w, p, g, ox, oy):
     w.rapid(x=cx, y=cy)
     for cut in cuts:
         r = base + sign * cut
-        require(r > 0.01, "Thread: ban kinh quy dao <= 0, kiem tra Minor va bu do sau")
+        require(r > 0.01, tr("Ren: bán kính quỹ đạo <= 0, kiểm tra đường kính chân và bù độ sâu",
+                             "Thread: path radius <= 0, check minor diameter and compensation"))
         w.rapid(x=cx + clear, y=cy)
         w.rapid(z=p["z0"])
         w.line(feed, x=cx + r, y=cy)
@@ -406,7 +432,7 @@ def toolpath(block):
 def build_program(blocks, description="", writer=None):
     """blocks: list dict {type,name,enabled,params,general}. Tra ve chuoi G-code."""
     active = [b for b in blocks if b.get("enabled", True)]
-    require(bool(active), "Chua co khoi nao duoc chon")
+    require(bool(active), tr("Chưa có khối nào được chọn", "No block is selected"))
     w = writer or Writer()
     last_safe = None
     for b in active:
@@ -414,7 +440,7 @@ def build_program(blocks, description="", writer=None):
             g = parse_params(GENERAL, b["general"])
             p = parse_params(FIELDS[b["type"]], b["params"])
             check_general(g)
-            require(g["zsafe"] > p["z0"], "Z safe phai cao hon Z0")
+            require(g["zsafe"] > p["z0"], tr("Z an toàn phải cao hơn Z0", "Safe Z must be above Z0"))
             w.raw(ascii_comment(f"Block: {b['name']} - tool {fmt(g['tool'])} mm"))
             w.raw("G21 G90 G17 G54 G40 G49 G80 G94 G64")
             if last_safe is not None and g["zsafe"] > last_safe:
@@ -426,7 +452,7 @@ def build_program(blocks, description="", writer=None):
             w.rapid(x=0, y=0)
             last_safe = g["zsafe"]
         except ValueError as e:
-            raise ValueError(f"Khoi '{b['name']}': {e}")
+            raise ValueError(tr("Khối", "Block") + f" '{b['name']}': {e}")
     w.raw("M5")
     w.raw("M30")
     head = [ascii_comment(row) for row in description.strip().splitlines()]
@@ -461,9 +487,10 @@ def load_project(path):
 
 def import_vb(text):
     rows = text.splitlines()
-    count = to_number(rows[0], "So khoi", int)
+    count = to_number(rows[0], tr("Số khối", "Block count"), int)
     size = 1 + 150 + 500
-    require(len(rows) >= 1 + count * size, "File Block Train bi thieu du lieu")
+    require(len(rows) >= 1 + count * size, tr("File Block Train bị thiếu dữ liệu",
+                                              "The Block Train file is missing data"))
     blocks = []
     for i in range(count):
         chunk = rows[1 + i * size: 1 + (i + 1) * size]
@@ -475,14 +502,16 @@ def import_vb(text):
                    "offy": gp[11], "zsafe": gp[12], "wait": gp[13], "zspeed": gp[14]}
         kind = ["box", "tube", "points", "file", "thread"][int(bp[0])]
         if kind == "box":
-            require(bp[7] in (0, 1), f"Khoi '{name}': huong chay chua duoc ho tro")
+            require(bp[7] in (0, 1), tr(f"Khối '{name}': hướng chạy chưa được hỗ trợ",
+                                        f"Block '{name}': path direction not supported"))
             params = {"x0": bp[1], "y0": bp[2], "z0": bp[3], "dx": bp[4], "dy": bp[5],
                       "dz": bp[6], "direction": "XY"[int(bp[7])], "smooth": bp[8] == 1}
         elif kind == "tube":
             params = dict(zip(("x0", "y0", "z0", "rmin", "rmax", "dz"), bp[1:7]))
         elif kind == "points":
             n = int(bp[1])
-            require(0 < n <= 100, f"Khoi '{name}': so diem khong hop le")
+            require(0 < n <= 100, tr(f"Khối '{name}': số điểm không hợp lệ",
+                                    f"Block '{name}': invalid point count"))
             table = "".join(
                 f"{j + 1}: {fmt(bp[10 + 2 * j])}, {fmt(bp[11 + 2 * j])}, "
                 f"{int(bp[10 + 2 * n + j])}, {fmt(bp[10 + 3 * n + j])}\n" for j in range(n))

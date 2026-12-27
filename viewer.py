@@ -6,10 +6,12 @@ from tkinter import ttk
 import core
 import outline
 import tooltips
+from lang import tr
 
 COLORS = ["#d62728", "#1f77b4", "#2ca02c", "#ff7f0e", "#9467bd",
           "#17becf", "#e377c2", "#8c564b", "#bcbd22", "#000000"]
-VIEWS = {"XY (tren)": (0, 90), "XZ (truoc)": (0, 0), "YZ (ben)": (-90, 0), "3D": (-35, 30)}
+VIEWS = [(("XY (trên)", "XY (top)"), (0, 90)), (("XZ (trước)", "XZ (front)"), (0, 0)),
+         (("YZ (bên)", "YZ (side)"), (-90, 0)), (("3D", "3D"), (-35, 30))]
 
 
 def rotate(p, azimuth, elevation, zscale=1.0):
@@ -49,9 +51,9 @@ class Viewer(tk.Toplevel):
     def __init__(self, app):
         super().__init__(app)
         self.app = app
-        self.title("Duong tam dao 3D")
+        self.title(tr("Xem 3D", "3D view"))
         self.geometry("1000x700")
-        self.azimuth, self.elevation = VIEWS["3D"]
+        self.azimuth, self.elevation = VIEWS[-1][1]
         self.scale, self.offset, self.drag = 10.0, [0.0, 0.0], None
         self.paths, self.shown = [], []
         self.show_rapid = tk.BooleanVar(value=True)
@@ -60,29 +62,30 @@ class Viewer(tk.Toplevel):
 
         side = ttk.Frame(self, padding=6)
         side.pack(side="left", fill="y")
-        ttk.Button(side, text="Ve lai", command=self.reload).pack(fill="x")
-        for name, angles in VIEWS.items():
-            ttk.Button(side, text=name, command=lambda a=angles: self.set_view(*a)).pack(fill="x")
-        ttk.Button(side, text="Vua khung", command=self.fit).pack(fill="x")
-        rapid = ttk.Checkbutton(side, text="Hien G0 (net dut)", variable=self.show_rapid,
+        ttk.Button(side, text=tr("Vẽ lại", "Redraw"), command=self.reload).pack(fill="x")
+        for name, angles in VIEWS:
+            ttk.Button(side, text=tr(*name), command=lambda a=angles: self.set_view(*a)).pack(fill="x")
+        ttk.Button(side, text=tr("Vừa khung", "Fit to window"), command=self.fit).pack(fill="x")
+        rapid = ttk.Checkbutton(side, text=tr("Hiện G0 (nét đứt)", "Show G0 (dashed)"), variable=self.show_rapid,
                                 command=self.draw)
         rapid.pack(anchor="w", pady=4)
         tooltips.attach("view", "rapid", rapid)
-        ttk.Label(side, text="Phong dai truc Z").pack(anchor="w")
+        ttk.Label(side, text=tr("Phóng đại trục Z", "Z axis stretch")).pack(anchor="w")
         stretch = tk.Scale(side, from_=1, to=20, orient="horizontal", variable=self.zscale,
                            command=lambda _: self.draw())
         stretch.pack(fill="x")
         tooltips.attach("view", "zscale", stretch)
-        ttk.Label(side, text="Chi ve tu Z nay tro len").pack(anchor="w")
+        ttk.Label(side, text=tr("Chỉ vẽ từ Z này trở lên", "Draw from this Z up")).pack(anchor="w")
         self.zslider = tk.Scale(side, orient="horizontal", variable=self.zmin,
                                 resolution=0.01, command=lambda _: self.draw())
         self.zslider.pack(fill="x")
         tooltips.attach("view", "zmin", self.zslider)
-        ttk.Label(side, text="Khoi can ve").pack(anchor="w", pady=(8, 0))
+        ttk.Label(side, text=tr("Khối cần vẽ", "Blocks to draw")).pack(anchor="w", pady=(8, 0))
         self.block_list = ttk.Frame(side)
         self.block_list.pack(fill="x")
         ttk.Label(side, foreground="gray", text=(
-            "Keo trai: xoay\nKeo phai: di chuyen\nCuon chuot: phong to")).pack(side="bottom")
+            tr("Kéo trái: xoay\nKéo phải: di chuyển\nCuộn chuột: phóng to",
+               "Left drag: rotate\nRight drag: move\nWheel: zoom"))).pack(side="bottom")
 
         self.canvas = tk.Canvas(self, background="white", highlightthickness=0)
         self.canvas.pack(side="left", fill="both", expand=True)
@@ -119,7 +122,7 @@ class Viewer(tk.Toplevel):
             mode = tk.StringVar(value=old_mode.get((i, block["name"]), "path"))
             choice = ttk.Frame(self.block_list)
             choice.pack(anchor="w", padx=(20, 0))
-            for value, text in (("path", "Duong dao"), ("outline", "Bien")):
+            for value, text in (("path", tr("Đường dao", "Tool path")), ("outline", tr("Biên", "Boundary"))):
                 button = ttk.Radiobutton(choice, text=text, value=value, variable=mode,
                                          command=self.draw)
                 button.pack(side="left")
@@ -132,6 +135,22 @@ class Viewer(tk.Toplevel):
         low, high = (min(depths), max(depths)) if depths else (0.0, 0.0)
         self.zslider.configure(from_=low, to=high)
         self.zmin.set(low)
+        self.draw()
+
+    def state(self):
+        """Các lựa chọn đang đặt, để giữ lại khi dựng lại cửa sổ (đổi ngôn ngữ)."""
+        return ([(var.get(), mode.get()) for _, _, var, mode, _ in self.paths],
+                (self.azimuth, self.elevation),
+                (self.show_rapid.get(), self.zscale.get(), self.zmin.get()))
+
+    def restore(self, state):
+        chosen, (self.azimuth, self.elevation), (rapid, zscale, zmin) = state
+        for (_, _, var, mode, _), (shown, kind) in zip(self.paths, chosen):
+            var.set(shown)
+            mode.set(kind)
+        self.show_rapid.set(rapid)
+        self.zscale.set(zscale)
+        self.zmin.set(zmin)
         self.draw()
 
     def visible_runs(self):

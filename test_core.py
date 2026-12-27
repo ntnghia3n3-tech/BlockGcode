@@ -66,3 +66,20 @@ ring = outline.contours(toolpath(block("tube", rmin=3, rmax=9)), 2)
 radii = sorted(sum(math.hypot(*p) for p in loop) / len(loop) for loop in ring)
 assert len(radii) == 2 and abs(radii[0] - 3) < 0.05 and abs(radii[1] - 9) < 0.05
 print("OK bien")
+
+# Hai ngon ngu: thong bao doi theo, G-code khong doi
+import lang, core
+one = [block("box", x0=0, y0=0)]
+codes = []
+for code, word in (("vi", "không phải là số"), ("en", "is not a number")):
+    lang.current = code
+    codes.append(core.build_program(one))
+    try:
+        core.to_number("a", "X")
+    except ValueError as e:
+        assert word in str(e)
+    else:
+        raise AssertionError("khong bao loi")
+lang.current = "vi"
+assert codes[0] == codes[1]
+print("OK ngon ngu")
