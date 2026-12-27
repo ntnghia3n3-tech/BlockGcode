@@ -92,3 +92,16 @@ for kind, extra in (("box", dict(x0=0, y0=0, smooth=False)), ("tube", dict(rmin=
     assert re.search(r"(?m)^G3 .*Z-", gb)
     assert ga.split(";Estimated")[0] == gb.split(";Estimated")[0]      # cung pham vi cat
 print("OK xoan oc")
+
+# Trochoidal: tam dao khong ra ngoai vung, du hai huong va ca hai cach xuong
+for d in ("X", "Y"):
+    for entry in ("plunge", "helix"):
+        blk = block("box", x0=0, y0=0, direction=d, motion="troch", entry=entry)
+        pts = [q for cut, run in toolpath(blk) if cut for q in run]
+        assert min(q[0] for q in pts) >= -18 - 1e-3 and max(q[0] for q in pts) <= -2 + 1e-3
+        assert min(q[1] for q in pts) >= -13 - 1e-3 and max(q[1] for q in pts) <= -2 + 1e-3
+        assert core.build_program([blk]).count("G3") > 100
+    blk = block("tube", rmin=3, rmax=12, motion="troch", entry=entry)
+    radii = [math.hypot(q[0], q[1]) for cut, run in toolpath(blk) if cut for q in run]
+    assert min(radii) >= 5 - 0.01 and max(radii) <= 10 + 0.01
+print("OK trochoidal")

@@ -3,13 +3,8 @@
 Chủ dự án muốn gom đủ nhiều rồi sửa một thể. Chưa làm khi chưa được yêu cầu.
 Mục mới ghi tiếp vào cuối. Mục đã xong thì xoá và cập nhật README.md, CLAUDE.md.
 
-## Ghi ngày 2026-12-26
+Hiện không còn mục nào được yêu cầu.
 
-2. **Thêm lựa chọn cách đi dao.**
-   - (Ăn sâu xoắn ốc / nhấn thẳng cho Box, Tube: xong ở 0.2. Points, File nếu cần: hạ dốc dọc theo đường.)
-   - Chạy ngang trong mặt XY: thẳng (Box, Points, From File), cong (Tube, Thread), helix (Box, Tube).
-     "Helix" ở đây là **trochoidal** (vòng tròn nhỏ tiến dần), đã xác nhận với chủ dự án.
+## Ý chưa được yêu cầu
 
-## Lưu ý kỹ thuật
-
-- Mục 2, trochoidal: cần thêm hai tham số là bán kính vòng và bước tiến mỗi vòng.
+- Points, From File: xuống sâu bằng cách hạ dốc dọc theo đường.

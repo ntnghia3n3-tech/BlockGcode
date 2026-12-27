@@ -11,7 +11,7 @@ import unicodedata
 
 from lang import tr
 
-VERSION = "0.2"      # doi so nay thi ghi them vao CHANGELOG.md
+VERSION = "0.3"      # doi so nay thi ghi them vao CHANGELOG.md
 EPS = 1e-6
 
 # ---------------------------------------------------------------- 1. Tham so
@@ -31,13 +31,16 @@ GENERAL = [  # (khoa, (nhan Viet, nhan Anh), mac dinh)
 
 _X0, _Y0, _Z0 = ("x0", ("X0 (mm)",) * 2, 0.0), ("y0", ("Y0 (mm)",) * 2, 0.0), ("z0", ("Z0 (mm)",) * 2, 0.0)
 _DZ = ("Chiều sâu DZ (mm)", "Depth DZ (mm)")
+_MOTION = [("motion", ("Chạy ngang", "XY motion"), "straight"),
+           ("rloop", ("Bán kính vòng (mm)", "Loop radius (mm)"), 0.0),
+           ("step", ("Tiến mỗi vòng (mm)", "Advance per loop (mm)"), 0.0)]
 FIELDS = {
     "box": [_X0, _Y0, _Z0, ("dx", ("DX (mm)",) * 2, 20.0), ("dy", ("DY (mm)",) * 2, 15.0),
             ("dz", _DZ, 1.0), ("direction", ("Hướng cắt", "Path direction"), "X"),
             ("smooth", ("Chạy mịn thành", "Smooth outline"), True),
-            ("entry", ("Cách xuống sâu", "Depth entry"), "plunge")],
+            ("entry", ("Cách xuống sâu", "Depth entry"), "plunge"), *_MOTION],
     "tube": [_X0, _Y0, _Z0, ("rmin", ("Rmin (mm)",) * 2, 0.0), ("rmax", ("Rmax (mm)",) * 2, 6.0),
-             ("dz", _DZ, 1.0), ("entry", ("Cách xuống sâu", "Depth entry"), "plunge")],
+             ("dz", _DZ, 1.0), ("entry", ("Cách xuống sâu", "Depth entry"), "plunge"), *_MOTION],
     "points": [_Z0, ("dz", _DZ, 0.1), ("invert", ("Đảo chiều mỗi lớp", "Reverse each layer"), False),
                ("points", ("N: X, Y, T, R",) * 2, "1: 2, 5.5\n2: 4, 3\n")],
     "file": [("path", ("File .cur", ".cur file"), ""), _Z0, ("dz", _DZ, 1.0)],
@@ -232,6 +235,35 @@ class Writer:
 ENTRIES = {"plunge": ("Nhấn thẳng", "Straight plunge"), "helix": ("Xoắn ốc", "Helix")}
 
 
+MOTIONS = {"straight": ("Thường", "Normal"), "troch": ("Trochoidal", "Trochoidal")}
+CHOICES = {"entry": ENTRIES, "motion": MOTIONS}
+
+
+def trochoid_settings(p, t, room):
+    """None nếu chạy thường; ngược lại (bán kính vòng, bước tiến). 'room' là bề rộng còn lại cho tâm dao."""
+    require(p["motion"] in MOTIONS, tr("Chạy ngang chỉ nhận straight hoặc troch",
+                                       "XY motion must be straight or troch"))
+    if p["motion"] == "straight":
+        return None
+    require(p["rloop"] >= 0 and p["step"] >= 0,
+            tr("Bán kính vòng và bước tiến không được âm", "Loop radius and advance must not be negative"))
+    r = min(p["rloop"] or 0.25 * t, room / 2)
+    s = p["step"] or 0.1 * t
+    require(r >= 0.05, tr("Không đủ chỗ cho vòng trochoidal, hãy chọn chạy Thường",
+                          "No room for trochoidal loops, choose Normal motion"))
+    require(s <= t, tr("Bước tiến mỗi vòng không được lớn hơn đường kính dao",
+                       "Advance per loop must not exceed the tool diameter"))
+    return r, s
+
+
+def trochoid(w, g, centers, r):
+    """Vòng tròn G3 quanh từng tâm, giữa hai vòng tiến một bước. Dao đang ở điểm góc 0 của vòng đầu."""
+    for i, (cx, cy) in enumerate(centers):
+        if i:
+            w.line(g["feed"], x=cx + r, y=cy)
+        w.helix(g["feed"], cx, cy, r, False, 1)
+
+
 def check_entry(p):
     require(p["entry"] in ENTRIES, tr("Cách xuống sâu chỉ nhận plunge hoặc helix",
                                       "Depth entry must be plunge or helix"))
@@ -263,9 +295,11 @@ def gen_box(w, p, g, ox, oy):
 
     spiral = check_entry(p)
     radius = min(0.4 * t, (x_hi - x_lo) / 2, (y_hi - y_lo) / 2)   # vong xoan nam gon trong long hop
-    require(not spiral or radius >= 0.05,
+    require(not spiral or p["motion"] == "troch" or radius >= 0.05,
             tr("Hộp quá hẹp để xuống xoắn ốc, hãy chọn nhấn thẳng",
                "Box too narrow for a helix entry, choose straight plunge"))
+
+    troch = trochoid_settings(p, t, min(x_hi - x_lo, y_hi - y_lo))
 
     w.rapid(z=safe)
     w.rapid(x=x_hi, y=y_hi)
@@ -273,7 +307,28 @@ def gen_box(w, p, g, ox, oy):
     a = a_hi
     levels = z_levels(p["z0"], p["dz"], g["zstep"])
     for k, z in enumerate(levels):
-        if spiral:          # vong tron cham hai canh o goc bat dau lop, roi ve lai goc
+        if troch:           # mo ranh dau tien bang trochoidal, sau do zigzag nhu thuong
+            r, step = troch
+            sx, sy = w.pos[0], w.pos[1]
+            ux = -1 if sx > (x_lo + x_hi) / 2 else 1     # huong tu goc vao trong
+            uy = -1 if sy > (y_lo + y_hi) / 2 else 1
+            if along_x:
+                ends = spread(sx + ux * r, (x_lo if ux < 0 else x_hi) - ux * r, step)
+                centers = [(x, sy + uy * r) for x in ends]
+            else:
+                ends = spread(sy + uy * r, (y_lo if uy < 0 else y_hi) - uy * r, step)
+                centers = [(sx + ux * r, y) for y in ends]
+            cx, cy = centers[0]
+            w.line(feed, x=cx + r, y=cy)
+            if spiral:
+                ramp_down(w, g, cx, cy, r, z)
+            else:
+                w.line(zs, z=z, exact=True)
+            trochoid(w, g, centers, r)
+            far = a_lo if (sx if along_x else sy) == a_hi else a_hi
+            w.line(feed, **({"x": far, "y": sy} if along_x else {"x": sx, "y": far}))
+            w.line(feed, x=sx, y=sy)                    # vet goc va thanh ranh
+        elif spiral:        # vong tron cham hai canh o goc bat dau lop, roi ve lai goc
             sx, sy = w.pos[0], w.pos[1]
             cx = sx - radius if sx > (x_lo + x_hi) / 2 else sx + radius
             cy = sy - radius if sy > (y_lo + y_hi) / 2 else sy + radius
@@ -320,14 +375,26 @@ def gen_tube(w, p, g, ox, oy):
     require(not spiral or outer >= 0.05,
             tr("Lỗ bằng đường kính dao thì không xuống xoắn ốc được, hãy chọn nhấn thẳng",
                "A hole of tool size cannot use a helix entry, choose straight plunge"))
-    start = cx + outer if spiral else mid
+    troch = trochoid_settings(p, t, outer - inner)
+    start = cx + outer if spiral or troch else mid
 
     w.rapid(z=safe)
     w.rapid(x=start, y=cy)
     w.rapid(z=p["z0"])
     for z in z_levels(p["z0"], p["dz"], g["zstep"]):
         w.line(feed, x=start, y=cy)
-        if spiral:          # xuong doc theo vong ngoai; vong phang ngay sau xoa doc con lai
+        if troch:           # mo ranh vong ngoai cung bang trochoidal
+            r, step = troch
+            ring = outer - r
+            n = max(4, math.ceil(2 * math.pi * ring / step))
+            centers = [(cx + ring * math.cos(2 * math.pi * i / n),
+                        cy + ring * math.sin(2 * math.pi * i / n)) for i in range(n + 1)]
+            if spiral:
+                ramp_down(w, g, cx + ring, cy, r, z)
+            else:
+                w.line(zs, z=z, exact=True)
+            trochoid(w, g, centers, r)
+        elif spiral:        # xuong doc theo vong ngoai; vong phang ngay sau xoa doc con lai
             ramp_down(w, g, cx, cy, outer, z)
         else:
             w.line(zs, z=z, exact=True)

@@ -7,6 +7,15 @@ DELAY_MS = 600
 
 # khoa "nhom.tham_so" duoc uu tien hon khoa "tham_so"
 TEXT = {  # khoá: (tiếng Việt, English)
+    "motion": (
+        "Trochoidal: dao đi vòng tròn nhỏ tiến dần để mở rãnh đầu tiên (Hộp) hoặc vòng ngoài cùng (Ống), sau đó chạy như thường.",
+        "Trochoidal: the tool moves in small advancing circles to open the first slot (Box) or the outer ring (Tube), then runs as normal."),
+    "rloop": (
+        "Bán kính vòng trochoidal của tâm dao (mm). 0 là tự chọn 0,25 lần đường kính dao. Chỉ dùng khi chạy Trochoidal.",
+        "Radius of the trochoidal circle of the tool centre (mm). 0 means 0.25 x tool diameter. Used only for Trochoidal."),
+    "step": (
+        "Quãng tiến sau mỗi vòng (mm). 0 là tự chọn 0,1 lần đường kính dao. Nhỏ hơn thì nhẹ dao nhưng lâu hơn.",
+        "Forward step after each circle (mm). 0 means 0.1 x tool diameter. Smaller is lighter on the tool but slower."),
     "entry": (
         "Nhấn thẳng: hạ dao thẳng đứng, cần dao cắt được ở đáy. Xoắn ốc: vừa chạy vòng vừa hạ dần, mỗi lớp một vòng, nhẹ dao hơn.",
         "Straight plunge: the tool goes straight down and must cut with its bottom. Helix: the tool goes down along a circle, one turn per layer, with less load."),

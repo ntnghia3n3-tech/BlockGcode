@@ -35,6 +35,16 @@ Lỗi được ghi vào tab Nhật ký. Đèn đỏ góc phải nhấp nháy đ�
 
 Điểm, Từ file chỉ nhấn thẳng, vì xoắn ốc sẽ cắt lẹm ra ngoài đường. Ren vốn đã đi xoắn ốc.
 
+## Chạy ngang (Hộp, Ống)
+
+`Trochoidal`: ở mỗi lớp, dao đi vòng tròn nhỏ tiến dần để mở rãnh đầu tiên, rồi chạy như `Thường`. Hộp: rãnh dọc cạnh bắt đầu lớp, theo `Hướng cắt`. Ống: vòng ngoài cùng.
+
+- `Bán kính vòng`: 0 là tự chọn 0,25 x đường kính dao (tự thu nhỏ nếu vùng cắt hẹp).
+- `Tiến mỗi vòng`: 0 là tự chọn 0,1 x đường kính dao.
+- Nếu chọn thêm `Xoắn ốc` để xuống sâu, dao hạ dốc ngay trên vòng trochoidal đầu tiên.
+
+Trochoidal tốn thời gian và dòng lệnh hơn nhiều. Nó có lợi chủ yếu khi tăng được `Bước Z`; với `Bước Z` nhỏ như mặc định thì gần như không cần.
+
 ## Xem đường cắt 3D
 
 Bấm `Xem 3D`. Mỗi khối một màu. Đánh dấu khối cần vẽ ở cột trái.

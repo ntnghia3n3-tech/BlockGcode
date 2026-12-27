@@ -136,8 +136,8 @@ class App(tk.Tk):
                                 lambda v, b=box: (b.delete("1.0", "end"), b.insert("1.0", v)))
                 continue
             var = tk.StringVar(value=str(default))
-            if key == "entry":      # hiện chữ theo ngôn ngữ, đọc/ghi bằng khoá plunge/helix
-                shown = {k: tr(*v) for k, v in core.ENTRIES.items()}
+            if key in core.CHOICES:  # hiện chữ theo ngôn ngữ, đọc/ghi bằng khoá
+                shown = {k: tr(*v) for k, v in core.CHOICES[key].items()}
                 var.set(shown[default])
                 entry = ttk.Combobox(parent, textvariable=var, values=list(shown.values()),
                                      state="readonly", width=14)
