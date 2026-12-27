@@ -136,6 +136,16 @@ class App(tk.Tk):
                                 lambda v, b=box: (b.delete("1.0", "end"), b.insert("1.0", v)))
                 continue
             var = tk.StringVar(value=str(default))
+            if key == "entry":      # hiện chữ theo ngôn ngữ, đọc/ghi bằng khoá plunge/helix
+                shown = {k: tr(*v) for k, v in core.ENTRIES.items()}
+                var.set(shown[default])
+                entry = ttk.Combobox(parent, textvariable=var, values=list(shown.values()),
+                                     state="readonly", width=14)
+                entry.grid(row=row, column=1, sticky="w")
+                tooltips.attach(group, key, caption, entry)
+                widgets[key] = (lambda v=var, s=shown: next(k for k in s if s[k] == v.get()),
+                                lambda k, v=var, s=shown: v.set(s[k]))
+                continue
             if key == "direction":
                 entry = ttk.Combobox(parent, textvariable=var, values=("X", "Y"),
                                      state="readonly", width=8)
@@ -299,7 +309,9 @@ class App(tk.Tk):
         b = self.blocks[int(self.tree.selection()[0])]
         self.tabs.select(KINDS.index(b["type"]))
         self.names[b["type"]].set(b["name"])
-        for forms, values in ((self.general, b["general"]), (self.forms[b["type"]], b["params"])):
+        defaults = {key: default for key, _, default in core.FIELDS[b["type"]]}
+        for forms, values in ((self.general, b["general"]),
+                              (self.forms[b["type"]], {**defaults, **b["params"]})):
             for key, (_, setter) in forms.items():
                 if key in values:
                     value = values[key]

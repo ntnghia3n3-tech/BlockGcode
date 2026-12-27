@@ -11,7 +11,7 @@ import unicodedata
 
 from lang import tr
 
-VERSION = "0.1"      # doi so nay thi ghi them vao CHANGELOG.md
+VERSION = "0.2"      # doi so nay thi ghi them vao CHANGELOG.md
 EPS = 1e-6
 
 # ---------------------------------------------------------------- 1. Tham so
@@ -34,9 +34,10 @@ _DZ = ("Chiều sâu DZ (mm)", "Depth DZ (mm)")
 FIELDS = {
     "box": [_X0, _Y0, _Z0, ("dx", ("DX (mm)",) * 2, 20.0), ("dy", ("DY (mm)",) * 2, 15.0),
             ("dz", _DZ, 1.0), ("direction", ("Hướng cắt", "Path direction"), "X"),
-            ("smooth", ("Chạy mịn thành", "Smooth outline"), True)],
+            ("smooth", ("Chạy mịn thành", "Smooth outline"), True),
+            ("entry", ("Cách xuống sâu", "Depth entry"), "plunge")],
     "tube": [_X0, _Y0, _Z0, ("rmin", ("Rmin (mm)",) * 2, 0.0), ("rmax", ("Rmax (mm)",) * 2, 6.0),
-             ("dz", _DZ, 1.0)],
+             ("dz", _DZ, 1.0), ("entry", ("Cách xuống sâu", "Depth entry"), "plunge")],
     "points": [_Z0, ("dz", _DZ, 0.1), ("invert", ("Đảo chiều mỗi lớp", "Reverse each layer"), False),
                ("points", ("N: X, Y, T, R",) * 2, "1: 2, 5.5\n2: 4, 3\n")],
     "file": [("path", ("File .cur", ".cur file"), ""), _Z0, ("dz", _DZ, 1.0)],
@@ -228,6 +229,24 @@ class Writer:
 
 
 # ---------------------------------------------------------------- 3. Cac khoi
+ENTRIES = {"plunge": ("Nhấn thẳng", "Straight plunge"), "helix": ("Xoắn ốc", "Helix")}
+
+
+def check_entry(p):
+    require(p["entry"] in ENTRIES, tr("Cách xuống sâu chỉ nhận plunge hoặc helix",
+                                      "Depth entry must be plunge or helix"))
+    return p["entry"] == "helix"
+
+
+def ramp_down(w, g, cx, cy, r, z):
+    """Một vòng xoắn ốc (G3) từ Z hiện tại xuống z. Phần đứng của tốc độ không vượt Z speed."""
+    drop = abs(w.pos[2] - z)
+    speed = g["feed"]
+    if drop > EPS:
+        speed = min(speed, round(g["zspeed"] * 2 * math.pi * r / drop, 1))
+    w.helix(speed, cx, cy, r, False, 1, z)
+
+
 def gen_box(w, p, g, ox, oy):
     t, feed, zs, safe = g["tool"], g["feed"], g["zspeed"], g["zsafe"]
     require(p["dx"] >= t - EPS and p["dy"] >= t - EPS, tr("Hộp: DX và DY phải >= đường kính dao",
@@ -242,13 +261,27 @@ def gen_box(w, p, g, ox, oy):
     c_lo, c_hi = (y_lo, y_hi) if along_x else (x_lo, x_hi)   # truc buoc ngang
     cross = spread(c_hi, c_lo, step)
 
+    spiral = check_entry(p)
+    radius = min(0.4 * t, (x_hi - x_lo) / 2, (y_hi - y_lo) / 2)   # vong xoan nam gon trong long hop
+    require(not spiral or radius >= 0.05,
+            tr("Hộp quá hẹp để xuống xoắn ốc, hãy chọn nhấn thẳng",
+               "Box too narrow for a helix entry, choose straight plunge"))
+
     w.rapid(z=safe)
     w.rapid(x=x_hi, y=y_hi)
     w.rapid(z=p["z0"])
     a = a_hi
     levels = z_levels(p["z0"], p["dz"], g["zstep"])
     for k, z in enumerate(levels):
-        w.line(zs, z=z, exact=True)
+        if spiral:          # vong tron cham hai canh o goc bat dau lop, roi ve lai goc
+            sx, sy = w.pos[0], w.pos[1]
+            cx = sx - radius if sx > (x_lo + x_hi) / 2 else sx + radius
+            cy = sy - radius if sy > (y_lo + y_hi) / 2 else sy + radius
+            w.line(feed, x=cx + radius, y=cy)
+            ramp_down(w, g, cx, cy, radius, z)
+            w.line(feed, x=sx, y=sy)
+        else:
+            w.line(zs, z=z, exact=True)
         for j, c in enumerate(cross if k % 2 == 0 else cross[::-1]):
             if j:
                 w.line(feed, **({"y": c} if along_x else {"x": c}))
@@ -283,13 +316,21 @@ def gen_tube(w, p, g, ox, oy):
     inner = min(rmin + t / 2, outer)
     radii = spread(outer, inner, t * (1 - g["overlap"] / 100))
     mid = cx + (outer + inner) / 2
+    spiral = check_entry(p)
+    require(not spiral or outer >= 0.05,
+            tr("Lỗ bằng đường kính dao thì không xuống xoắn ốc được, hãy chọn nhấn thẳng",
+               "A hole of tool size cannot use a helix entry, choose straight plunge"))
+    start = cx + outer if spiral else mid
 
     w.rapid(z=safe)
-    w.rapid(x=mid, y=cy)
+    w.rapid(x=start, y=cy)
     w.rapid(z=p["z0"])
     for z in z_levels(p["z0"], p["dz"], g["zstep"]):
-        w.line(feed, x=mid, y=cy)
-        w.line(zs, z=z, exact=True)
+        w.line(feed, x=start, y=cy)
+        if spiral:          # xuong doc theo vong ngoai; vong phang ngay sau xoa doc con lai
+            ramp_down(w, g, cx, cy, outer, z)
+        else:
+            w.line(zs, z=z, exact=True)
         for i, r in enumerate(radii):
             if r < 1e-3:       # lo dung bang dao: chi khoan
                 continue

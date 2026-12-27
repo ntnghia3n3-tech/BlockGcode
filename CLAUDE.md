@@ -58,6 +58,7 @@ Bước ngang: `T*(1 - overlap/100)`. `zspeed` cho hạ dao, `feed` cho cắt ng
 
 - **box**: `(x0, y0)` là góc có X, Y lớn nhất; hộp kéo về phía âm `dx`, `dy`. Tâm dao lùi vào `T/2` mỗi cạnh.
   Zigzag theo `direction` (X hoặc Y), mỗi lớp đảo chiều bước ngang. `smooth`: chạy thêm viền ở mọi mức Z.
+- `entry` (box, tube): `plunge` hoặc `helix` (`ramp_down`: một vòng G3 mỗi lớp, tốc độ giới hạn theo `zspeed`). Box: vòng R <= 0.4T ở góc bắt đầu lớp; tube: trên vòng ngoài. `plunge` phải cho G-code giống hệt bản 0.1.
 - **tube**: tâm `(x0, y0)`, bán kính ngoài `rmax`, trong `rmin`. Vòng ngoài cùng G3, các vòng trong G2.
   `rmin = 0` cho đĩa đặc; `rmax = T/2` thành khoan.
 - **points**: mỗi dòng `N: x, y, T, R`; T, R của điểm i mô tả đoạn i -> i+1 (0 thẳng, 1 = G2, -1 = G3).

@@ -83,3 +83,12 @@ for code, word in (("vi", "không phải là số"), ("en", "is not a number")):
 lang.current = "vi"
 assert codes[0] == codes[1]
 print("OK ngon ngu")
+
+# Xuong xoan oc: khong con nhat G1 chi co Z (tru vong chay min cua hop), khong ra ngoai vung cat
+for kind, extra in (("box", dict(x0=0, y0=0, smooth=False)), ("tube", dict(rmin=0, rmax=6))):
+    a, b = block(kind, **extra), block(kind, entry="helix", **extra)
+    ga, gb = core.build_program([a]), core.build_program([b])
+    assert re.search(r"(?m)^G1 G9 Z", ga) and not re.search(r"(?m)^G1 G9 Z", gb)
+    assert re.search(r"(?m)^G3 .*Z-", gb)
+    assert ga.split(";Estimated")[0] == gb.split(";Estimated")[0]      # cung pham vi cat
+print("OK xoan oc")

@@ -7,6 +7,9 @@ DELAY_MS = 600
 
 # khoa "nhom.tham_so" duoc uu tien hon khoa "tham_so"
 TEXT = {  # khoá: (tiếng Việt, English)
+    "entry": (
+        "Nhấn thẳng: hạ dao thẳng đứng, cần dao cắt được ở đáy. Xoắn ốc: vừa chạy vòng vừa hạ dần, mỗi lớp một vòng, nhẹ dao hơn.",
+        "Straight plunge: the tool goes straight down and must cut with its bottom. Helix: the tool goes down along a circle, one turn per layer, with less load."),
     "tool": (
         "Đường kính dao (mm). Với ren: đường kính đo tại đỉnh lưỡi cắt.",
         "Tool diameter (mm). For threads: diameter at the tip of the cutting edge."),

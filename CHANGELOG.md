@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## 0.2 - 2026-12-27
+
+- Hộp và Ống có thêm lựa chọn `Cách xuống sâu`: nhấn thẳng (như cũ) hoặc xoắn ốc.
+- Đã thử nạp một file Block Train thật của bản VB: đọc đúng.
+
 ## 0.1 - 2026-12-27
 
 Bản đầu tiên được đánh số.

@@ -28,6 +28,13 @@ Lỗi được ghi vào tab Nhật ký. Đèn đỏ góc phải nhấp nháy đ�
 
 Để chuột khoảng nửa giây trên tên hoặc ô nhập để đọc chú giải.
 
+## Cách xuống sâu (Hộp, Ống)
+
+- `Nhấn thẳng`: hạ dao thẳng đứng theo Z speed. Dao phải cắt được ở đáy.
+- `Xoắn ốc`: mỗi lớp hạ dần trong một vòng tròn G3. Hộp: vòng bán kính tối đa 0,4 lần đường kính dao, nằm trong góc bắt đầu lớp. Ống: đi theo vòng cắt ngoài cùng. Phần đứng của tốc độ không vượt Z speed. Vòng chạy mịn thành hộp vẫn hạ thẳng vì ở đó đã trống.
+
+Điểm, Từ file chỉ nhấn thẳng, vì xoắn ốc sẽ cắt lẹm ra ngoài đường. Ren vốn đã đi xoắn ốc.
+
 ## Xem đường cắt 3D
 
 Bấm `Xem 3D`. Mỗi khối một màu. Đánh dấu khối cần vẽ ở cột trái.
