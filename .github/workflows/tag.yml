@@ -1,0 +1,19 @@
+name: Tag version
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          v="v$(sed -n 's/^VERSION = "\([^"]*\)".*/\1/p' core.py)"
+          [ "$v" != "v" ] || { echo "No VERSION in core.py"; exit 1; }
+          if git ls-remote --exit-code --tags origin "refs/tags/$v" >/dev/null; then
+            echo "$v already exists"
+          else
+            git tag "$v" && git push origin "$v"
+          fi
