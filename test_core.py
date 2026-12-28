@@ -132,7 +132,8 @@ for cut_, run in toolpath(blocks[2]):
 skip = cadjson.import_model(dict(model, operations=[rect(12, 28, 1, -5)]), G)
 assert "WARNING" in skip[1] and [b["type"] for b in skip[0]] == ["points"]
 tri = {"operation": "subtract", "shape": {"type": "triangular_prism", "height": 12, "vertices": [[0, 0], [9, 0], [0, 9]]}}
-for bad in ({"operation": "add", "shape": model["operations"][1]["shape"]}, cyl(1, 0, 0), tri,
+small = {"operation": "subtract", "shape": {"type": "triangular_prism", "height": 12, "vertices": [[0, 0], [5, 0], [0, 5]]}}
+for bad in ({"operation": "add", "shape": model["operations"][1]["shape"]}, cyl(1, 0, 0), small,
             rect(9, 9, 2, 0), {"operation": "subtract", "shape": {"type": "cylinder", "radius": 5, "height": 10, "rotation": 90}},
             cyl(1.5, 20, 0)):
     try:
@@ -148,3 +149,21 @@ except ValueError:
 else:
     raise AssertionError("ranh hep")
 print("OK json cad")
+
+# Hoc tam giac (co goc nhon): tam dao khong lem thanh, va khong sot day
+V = [[-20.0, -10.0], [25.0, -10.0], [-5.0, 8.0]]
+wedge = {"operation": "subtract", "shape": {"type": "triangular_prism", "height": 4, "vertices": V, "position": [0, 0, 5]}}
+blocks = cadjson.import_model(dict(model, operations=[wedge]), G)[0]
+assert [b["type"] for b in blocks] == ["points", "points"] and blocks[0]["params"]["dz"] == 2
+sides = [{"a": a, "b": b, "c": None} for a, b in zip(V, V[1:] + V[:1])]
+floor = [(p0[:2], p1[:2]) for cut_, run in toolpath(blocks[0]) if cut_
+         for p0, p1 in zip(run, run[1:]) if abs(p0[2] + 2) < 1e-6 and abs(p1[2] + 2) < 1e-6]
+assert floor
+for p0, p1 in floor:
+    for q in (p0, p1):
+        assert geo2d.inside(("poly", V), q) and min(geo2d.distance(e, q) for e in sides) > 2 - 0.01, q
+tracks = [{"a": p, "b": q, "c": None} for p, q in floor if math.dist(p, q) > 1e-6]
+grid = [(x / 4, y / 4) for x in range(-80, 101) for y in range(-40, 33)]
+core_area = [q for q in grid if geo2d.inside(("poly", V), q) and min(geo2d.distance(e, q) for e in sides) >= 2]
+assert core_area and all(min(geo2d.distance(e, q) for e in tracks) <= 2.01 for q in core_area)
+print("OK hoc tam giac")

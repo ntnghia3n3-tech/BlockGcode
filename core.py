@@ -11,7 +11,7 @@ import unicodedata
 
 from lang import tr
 
-VERSION = "0.5"      # doi so nay thi ghi them vao CHANGELOG.md
+VERSION = "0.6"      # doi so nay thi ghi them vao CHANGELOG.md
 EPS = 1e-6
 
 # ---------------------------------------------------------------- 1. Tham so

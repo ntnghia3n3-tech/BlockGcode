@@ -272,3 +272,27 @@ def to_points(path, fmt):
     rows.append((rows[0][0], 0, 0))
     return "".join(f"{i}: {fmt(q[0])}, {fmt(q[1])}, {kind}, {fmt(r)}\n"
                    for i, (q, kind, r) in enumerate(rows, 1))
+
+
+def triangle_pocket(vertices, radius, step):
+    """Đường phay sạch hốc tam giác: các tam giác đồng dạng quanh tâm nội tiếp, từ trong ra ngoài.
+
+    Trả về đường kín (đoạn thẳng), hoặc None nếu dao không lọt. step <= radius thì không sót ở góc.
+    """
+    a, b, c = vertices
+    la, lb, lc = math.dist(b, c), math.dist(c, a), math.dist(a, b)
+    total = la + lb + lc
+    centre = tuple((la * a[k] + lb * b[k] + lc * c[k]) / total for k in (0, 1))
+    inradius = abs(cross(sub(b, a), sub(c, a))) / total
+    reach = inradius - radius                  # tâm dao lùi vào tối đa được bao nhiêu so với vòng ngoài
+    if reach < -1e-9:
+        return None
+    n = math.ceil(max(reach, 0) / min(step, radius) - 1e-9)
+    points = [centre]
+    for i in range(1, n + 1):                  # vòng thứ n cách thành đúng bán kính dao
+        offset_from_wall = inradius - reach * i / n
+        k = 1 - offset_from_wall / inradius
+        ring = [add(centre, sub(v, centre), k) for v in (a, b, c)]
+        points += ring + ring[:1]
+    points.append(centre)
+    return [{"a": p, "b": q, "c": None} for p, q in zip(points, points[1:]) if math.dist(p, q) > 1e-6]

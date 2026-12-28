@@ -2,9 +2,9 @@
 
 Gốc máy: Z = 0 ở mặt trên chi tiết (base); X, Y giữ nguyên toạ độ trong JSON.
 - Hình khoét xuyên nằm trên biên (mọi loại) đi vào đường biên, cắt bằng một khối Điểm sau cùng.
-- Lỗ, hốc nằm trong lòng: trụ thành khối Ống, hộp thành khối Hộp.
+- Lỗ, hốc nằm trong lòng: trụ thành khối Ống, hộp thành khối Hộp, tam giác thành khối Điểm.
 - Hốc ở mặt dưới: không gia công được từ phía trên, ghi cảnh báo.
-Chưa làm được: add, khoét tam giác nằm trong lòng hoặc không xuyên, hốc kín. Khi đó KHÔNG sinh khối nào.
+Chưa làm được: add, hốc kín. Khi đó KHÔNG sinh khối nào.
 """
 import json
 
@@ -144,8 +144,21 @@ def import_model(data, general):
             notes.append(tr(f"{where}: góc trong của hốc bị lượn bán kính {core.fmt(tool / 2)} mm",
                             f"{where}: inner corners get radius {core.fmt(tool / 2)} mm"))
         else:
-            problems.append(tr(f"{where}: khoét tam giác trong lòng hoặc không xuyên chưa làm được",
-                               f"{where}: inner or blind triangular cut is not supported yet"))
+            corners = _outline_shape(shape)[1]
+            step = tool * (1 - general["overlap"] / 100)
+            path = geo2d.triangle_pocket(corners, tool / 2, step)
+            if path is None:
+                problems.append(tr(f"{where}: hốc tam giác hẹp hơn dao {core.fmt(tool)}",
+                                   f"{where}: triangular pocket is narrower than tool {core.fmt(tool)}"))
+                return
+            name = tr("Hốc tam giác", "Triangle pocket") + f" {index}"
+            if not path:                       # dao vừa khít: chỉ khoan tại tâm
+                problems.append(tr(f"{where}: hốc tam giác chỉ vừa đúng một mũi khoan, hãy dùng dao nhỏ hơn",
+                                   f"{where}: triangular pocket only fits a single plunge, use a smaller tool"))
+                return
+            block("points", name, z0=0.0, dz=depth, invert=False, points=geo2d.to_points(path, core.fmt))
+            notes.append(tr(f"{where}: góc nhọn của hốc bị lượn bán kính {core.fmt(tool / 2)} mm",
+                            f"{where}: sharp corners get radius {core.fmt(tool / 2)} mm"))
 
     jobs = list(pockets)
     for k, (index, shape) in enumerate(through, 1):

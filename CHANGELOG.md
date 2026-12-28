@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## 0.6 - 2026-12-28
+
+- `Nhập JSON CAD` làm được hốc tam giác nằm trong lòng, xuyên hoặc không xuyên, thành khối `Điểm`.
+
 ## 0.5 - 2026-12-28
 
 - `Nhập JSON CAD` tính đường biên thật của chi tiết (đoạn thẳng và cung) và cắt rời bằng khối `Điểm`.
