@@ -11,7 +11,7 @@ import unicodedata
 
 from lang import tr
 
-VERSION = "0.4"      # doi so nay thi ghi them vao CHANGELOG.md
+VERSION = "0.5"      # doi so nay thi ghi them vao CHANGELOG.md
 EPS = 1e-6
 
 # ---------------------------------------------------------------- 1. Tham so
@@ -53,12 +53,9 @@ FIELDS = {
                ("spring", ("Số lát vét thêm", "Spring passes"), 0),
                ("female", ("Ren trong", "Female (internal)"), False),
                ("left", ("Ren trái", "Left hand"), False)],
-    "cutout": [("x0", ("Tâm X (mm)", "Centre X (mm)"), 0.0), ("y0", ("Tâm Y (mm)", "Centre Y (mm)"), 0.0),
-               _Z0, ("dx", ("DX (mm)",) * 2, 40.0), ("dy", ("DY (mm)",) * 2, 30.0), ("dz", _DZ, 5.1)],
 }
 TITLES = {"box": ("Hộp", "Box"), "tube": ("Ống", "Tube"), "points": ("Điểm", "Points"),
-          "file": ("Từ file", "From file"), "thread": ("Ren", "Thread"),
-          "cutout": ("Cắt rời", "Cut out")}
+          "file": ("Từ file", "From file"), "thread": ("Ren", "Thread")}
 
 
 def title(kind):
@@ -488,18 +485,6 @@ def gen_file(w, p, g, ox, oy):
     follow(w, g, segments, p["z0"], p["dz"], False)
 
 
-def gen_cutout(w, p, g, ox, oy):
-    """Chạy quanh NGOÀI hình chữ nhật dx x dy (chiều kim đồng hồ = phay thuận), góc là cung R = T/2."""
-    require(p["dx"] > 0 and p["dy"] > 0, tr("Cắt rời: DX, DY phải > 0", "Cut out: DX, DY must be > 0"))
-    r = g["tool"] / 2
-    cx, cy, a, b = p["x0"] + ox, p["y0"] + oy, p["dx"] / 2, p["dy"] / 2
-    pts = [(-a, b + r), (a, b + r), (a + r, b), (a + r, -b), (a, -b - r), (-a, -b - r),
-           (-a - r, -b), (-a - r, b), (-a, b + r)]
-    segments = [(cx + p0[0], cy + p0[1], cx + p1[0], cy + p1[1], i % 2, r if i % 2 else 0.0)
-                for i, (p0, p1) in enumerate(zip(pts, pts[1:]))]
-    follow(w, g, segments, p["z0"], p["dz"], False)
-
-
 def gen_thread(w, p, g, ox, oy):
     t, feed, zs, safe = g["tool"], g["feed"], g["zspeed"], g["zsafe"]
     major, minor, pitch = p["major"], p["minor"], p["pitch"]
@@ -542,7 +527,7 @@ def gen_thread(w, p, g, ox, oy):
 
 
 GENERATORS = {"box": gen_box, "tube": gen_tube, "points": gen_points,
-              "file": gen_file, "thread": gen_thread, "cutout": gen_cutout}
+              "file": gen_file, "thread": gen_thread}
 
 
 # ---------------------------------------------------------------- 4. Chuong trinh

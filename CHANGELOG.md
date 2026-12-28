@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## 0.5 - 2026-12-28
+
+- `Nhập JSON CAD` tính đường biên thật của chi tiết (đoạn thẳng và cung) và cắt rời bằng khối `Điểm`.
+- Nhờ đó làm được hình khoét trên biên, kể cả lăng trụ tam giác.
+- Hốc ở mặt dưới được cảnh báo, không gia công.
+- Bỏ khối `Cắt rời` hình chữ nhật của bản 0.4.
+
 ## 0.4 - 2026-12-28
 
 - Nút `Nhập JSON CAD`: đọc mô hình JSON-of-CAD, tạo khối cho khoét trụ và khoét hộp.

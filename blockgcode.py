@@ -16,7 +16,7 @@ from lang import tr
 HERE = os.path.dirname(os.path.abspath(__file__))
 KINDS = list(core.TITLES)
 PICTURES = {"box": "box.png", "tube": "tube.png", "points": "points.png",
-            "file": None, "thread": "thread.png", "cutout": None}
+            "file": None, "thread": "thread.png"}
 
 
 class App(tk.Tk):

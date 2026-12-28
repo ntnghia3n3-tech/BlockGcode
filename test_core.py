@@ -106,31 +106,45 @@ for d in ("X", "Y"):
     assert min(radii) >= 5 - 0.01 and max(radii) <= 10 + 0.01
 print("OK trochoidal")
 
-# Cat roi: tam dao luon cach hinh chu nhat dung ban kinh dao; nhap JSON CAD
-import cadjson
-for cut, run in toolpath(block("cutout", dx=40, dy=30)):
-    for q in run if cut else []:
-        d = math.hypot(max(abs(q[0]) - 20, 0), max(abs(q[1]) - 15, 0))
-        assert abs(d - 2) < 0.01, q
+# Nhap JSON CAD: lo, hoc trong long; hinh tren bien di vao duong cat roi (khoi Diem)
+import cadjson, geo2d
 G = {k: d for k, _, d in core.GENERAL}
+def cyl(r, x, y, h=10, z=0):
+    return {"operation": "subtract", "shape": {"type": "cylinder", "radius": r, "height": h, "position": [x, y, z]}}
+def rect(a, b, h, z, x=0, y=0):
+    return {"operation": "subtract", "shape": {"type": "box", "length": a, "width": b, "height": h, "position": [x, y, z]}}
 model = {"schema_version": "1.0", "name": "t", "units": "mm",
          "base": {"type": "box", "length": 100, "width": 60, "height": 10},
-         "operations": [
-             {"operation": "subtract", "shape": {"type": "cylinder", "radius": 2.5, "height": 10, "position": [-35, -15, 0]}},
-             {"operation": "subtract", "shape": {"type": "box", "length": 20, "width": 10, "height": 4, "position": [0, 0, 5]}}]}
+         "operations": [cyl(2.5, -35, -15), rect(20, 10, 4, 5), cyl(10, 50, 0)]}
 blocks, _, _ = cadjson.import_model(model, G)
-assert [b["type"] for b in blocks] == ["tube", "box", "cutout"]
+assert [b["type"] for b in blocks] == ["tube", "box", "points"]
 assert blocks[0]["params"]["dz"] == 10.1 and blocks[1]["params"]["dz"] == 2 and blocks[2]["params"]["dz"] == 10.1
-assert (blocks[1]["params"]["x0"], blocks[1]["params"]["y0"]) == (10, 5)
 core.build_program(blocks)
-for bad in ({"operation": "add", "shape": model["operations"][1]["shape"]},
-            {"operation": "subtract", "shape": {"type": "cylinder", "radius": 1, "height": 10}},
-            {"operation": "subtract", "shape": {"type": "box", "length": 9, "width": 9, "height": 2}},
-            {"operation": "subtract", "shape": {"type": "cylinder", "radius": 5, "height": 10, "rotation": 90}}):
+def gap(q):          # khoang cach den bien that: chu nhat 100 x 60 khuyet nua tron R10 ben phai
+    inside = abs(q[0]) < 50 and abs(q[1]) < 30 and math.dist(q, (50, 0)) > 10
+    edges = [((-50, -30), (-50, 30)), ((-50, 30), (50, 30)), ((-50, -30), (50, -30)), ((50, 10), (50, 30)), ((50, -30), (50, -10))]
+    d = min(geo2d.distance({"a": a, "b": b, "c": None}, q) for a, b in edges)
+    d = min(d, geo2d.distance({"a": (50, 10), "b": (50, -10), "c": (50, 0), "r": 10, "ccw": True}, q))
+    return -d if inside else d
+for cut_, run in toolpath(blocks[2]):
+    for p0, p1 in zip(run, run[1:]) if cut_ else []:
+        assert abs(gap(p1[:2]) - 2) < 0.01, p1
+skip = cadjson.import_model(dict(model, operations=[rect(12, 28, 1, -5)]), G)
+assert "WARNING" in skip[1] and [b["type"] for b in skip[0]] == ["points"]
+tri = {"operation": "subtract", "shape": {"type": "triangular_prism", "height": 12, "vertices": [[0, 0], [9, 0], [0, 9]]}}
+for bad in ({"operation": "add", "shape": model["operations"][1]["shape"]}, cyl(1, 0, 0), tri,
+            rect(9, 9, 2, 0), {"operation": "subtract", "shape": {"type": "cylinder", "radius": 5, "height": 10, "rotation": 90}},
+            cyl(1.5, 20, 0)):
     try:
         cadjson.import_model(dict(model, operations=[bad]), G)
     except ValueError:
         pass
     else:
         raise AssertionError(bad)
+try:       # ranh bien hep hon dao: phai bao loi chu khong cat lem
+    cadjson.import_model(dict(model, operations=[rect(3, 20, 12, 0, y=30)]), G)
+except ValueError:
+    pass
+else:
+    raise AssertionError("ranh hep")
 print("OK json cad")
