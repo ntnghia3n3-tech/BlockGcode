@@ -206,4 +206,11 @@ neck = dict(model, base={"type": "box", "length": 60, "width": 30, "height": 4},
 b = cadjson.import_model(neck, G)[0][-1]
 floor = [p for c, run in toolpath(b) if c for p in run if abs(p[2] + 0.5) < 1e-6]
 assert min(math.dist(p[:2], (16.5, 0)) for p in floor) < 2.01
+# lat quanh truc Y: x doi dau, y giu nguyen
+side = dict(model, operations=[rect(12, 10, 1, -5, x=20, y=8)])
+for axis, cx, cy in (("X", 20, -8), ("Y", -20, 8)):
+    b = cadjson.import_model(side, G, axis)[0][-1]
+    pts = [p for c, run in toolpath(b) if c for p in run if p[2] < -0.4]
+    mid = [(min(p[i] for p in pts) + max(p[i] for p in pts)) / 2 for i in (0, 1)]
+    assert abs(mid[0] - cx) < 0.1 and abs(mid[1] - cy) < 0.1, (axis, mid)
 print("OK add va mat duoi")

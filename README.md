@@ -53,7 +53,7 @@ Trochoidal tốn thời gian và dòng lệnh hơn nhiều. Nó có lợi chủ 
 - Hình khoét xuyên nằm trên biên (trụ, hộp, tam giác) đi vào đường biên. Lỗ trong lòng thành khối Ống, hốc hộp thành khối Hộp, hốc tam giác thành khối Điểm chạy các tam giác đồng dạng từ trong ra (góc trong lượn bán kính dao). Lỗ xuyên cắt sâu thêm 0,1 mm.
 - Cuối danh sách luôn là khối `Điểm` tên `Cắt rời`: đường biên dời ra ngoài nửa đường kính dao, chạy cùng chiều kim đồng hồ. Độ sâu chỉnh ở `Chiều sâu DZ` rồi bấm `Cập nhật`. **Đổi đường kính dao thì phải nhập lại JSON.**
 - **Có `add`:** mỗi bậc cao thấp thành một khối `Vùng` (`Phay hạ 1, 2, ...`), lỗ cũng nằm trong các khối này. `Z0` là đỉnh phần cao nhất, phôi dày bằng cả phần lồi.
-- **Mặt dưới:** khối `Mặt dưới` được tạo sẵn nhưng **tắt**. Cắt xong mặt trên, lật chi tiết quanh trục X (đổi trước ra sau), giữ tâm X, Y, đặt lại Z0 ở mặt đang hướng lên, rồi chỉ bật các khối đó. Nếu lật quanh trục Y thì tọa độ sẽ sai.
+- **Mặt dưới:** khối `Mặt dưới` được tạo sẵn nhưng **tắt**. Cắt xong mặt trên, lật chi tiết theo trục đã chọn ở ô `Lật mặt dưới` (quanh X: đổi trước ra sau; quanh Y: đổi trái sang phải), giữ tâm X, Y, đặt lại Z0 ở mặt đang hướng lên, rồi chỉ bật các khối đó. Chọn trục **trước** khi nhập; đổi trục thì nhập lại JSON.
 - Phôi phải lớn hơn chi tiết ít nhất một đường kính dao mỗi phía, chưa kể chỗ kẹp. Chưa có vấu giữ.
 - Chưa làm được: hốc kín, phần treo, phần lồi ở mặt dưới, chỗ lõm trên biên hẹp hơn dao. Khi đó không tạo khối nào.
 

@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## 0.8 - 2026-12-28
+
+- Thêm ô chọn `Lật mặt dưới`: quanh trục X hoặc trục Y. Chọn trước khi nhập JSON CAD.
+
 ## 0.7 - 2026-12-28
 
 - `Nhập JSON CAD` làm được `add`: phần nối ra ngoài biên và phần nhô cao hơn mặt base.

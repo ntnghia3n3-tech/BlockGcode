@@ -138,6 +138,9 @@ TEXT = {  # khoá: (tiếng Việt, English)
     "thread.left": (
         "Bật: ren trái. Tắt: ren phải.",
         "On: left-hand thread. Off: right-hand thread."),
+    "app.flip": (
+        "Cách lật chi tiết để phay mặt dưới. Quanh trục X: đổi trước ra sau. Quanh trục Y: đổi trái sang phải. Chọn TRƯỚC khi nhập JSON CAD; đổi lựa chọn thì phải nhập lại.",
+        "How the part is turned over to mill the bottom. About X: front goes to back. About Y: left goes to right. Choose BEFORE importing CAD JSON; import again after changing it."),
     "view.mode": (
         "Đường dao: đường đi của tâm dao. Biên: thành của vùng bị cắt, có tính góc lượn do dao tròn.",
         "Tool path: path of the tool centre. Boundary: walls of the cut area, with round corners from the round tool."),

@@ -3,7 +3,7 @@
 Chủ dự án muốn gom đủ nhiều rồi sửa một thể. Chưa làm khi chưa được yêu cầu.
 Mục mới ghi tiếp vào cuối. Mục đã xong thì xoá và cập nhật README.md, CLAUDE.md.
 
-- Nhập JSON-of-CAD: vấu giữ; chọn trục lật X/Y cho mặt dưới (chờ lệnh).
+- Nhập JSON-of-CAD: vấu giữ (chờ lệnh).
 
 ## Ý chưa được yêu cầu
 

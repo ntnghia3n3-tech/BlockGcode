@@ -13,7 +13,7 @@ import area
 import geo2d
 from lang import tr
 
-VERSION = "0.7"      # doi so nay thi ghi them vao CHANGELOG.md
+VERSION = "0.8"      # doi so nay thi ghi them vao CHANGELOG.md
 EPS = 1e-6
 
 # ---------------------------------------------------------------- 1. Tham so

@@ -4,7 +4,7 @@ Gốc máy: Z = 0 ở mặt trên chi tiết (base); X, Y giữ nguyên toạ đ
 - Hình khoét xuyên nằm trên biên (mọi loại) đi vào đường biên, cắt bằng một khối Điểm sau cùng.
 - Lỗ, hốc nằm trong lòng: trụ thành khối Ống, hộp thành khối Hộp, tam giác thành khối Điểm.
 - Có "add": mọi bậc cao thấp thành khối Vùng (dọn từng bậc, chừa phần cao hơn); Z0 = đỉnh cao nhất.
-- Phần khoét ở mặt dưới: khối Vùng cho lần gá thứ hai (lật quanh trục X), tạo sẵn nhưng tắt.
+- Phần khoét ở mặt dưới: khối Vùng cho lần gá thứ hai (lật quanh trục X hoặc Y), tạo sẵn nhưng tắt.
 Chưa làm được: hốc kín, phần treo, phần lồi ở mặt dưới. Khi đó KHÔNG sinh khối nào.
 """
 import json
@@ -64,13 +64,14 @@ def _outline_shape(s):
     return ("poly", [(x + u, y + v) for u, v in s["vertices"]])
 
 
-def _mirror(shape):
-    """Lật phôi quanh trục X: y đổi dấu."""
+def _mirror(shape, axis):
+    """Lật phôi quanh trục X (y đổi dấu) hoặc quanh trục Y (x đổi dấu)."""
+    sx, sy = (1, -1) if axis == "X" else (-1, 1)
     out = dict(shape)
     x, y, z = shape["position"]
-    out["position"] = [x, -y, z]
+    out["position"] = [sx * x, sy * y, z]
     if "vertices" in out:
-        out["vertices"] = [(u, -v) for u, v in shape["vertices"]]
+        out["vertices"] = [(sx * u, sy * v) for u, v in shape["vertices"]]
     return out
 
 
@@ -215,8 +216,8 @@ def _plain_front(ops, block, general, outer, base, notes, problems):
         inner(*job)
 
 
-def import_model(data, general):
-    """data: JSON đã đọc; general: thông số chung. Trả về (blocks, mô tả, các lưu ý)."""
+def import_model(data, general, flip="X"):
+    """data: JSON đã đọc; general: thông số chung; flip: trục lật cho mặt dưới ("X" hoặc "Y"). Trả về (blocks, mô tả, các lưu ý)."""
     core.require(isinstance(data, dict) and data.get("schema_version") == "1.0"
                  and data.get("units") == "mm" and isinstance(data.get("operations"), list),
                  tr("Không phải file JSON-of-CAD 1.0 đơn vị mm", "Not a JSON-of-CAD 1.0 file in mm"))
@@ -299,12 +300,14 @@ def import_model(data, general):
     block("points", tr("Cắt rời", "Cut out"), z0=0.0, dz=round(height + THROUGH, 4), invert=False,
           points=geo2d.to_points(path, core.fmt))
 
-    # ---- mặt dưới: lật quanh trục X, khối tạo sẵn nhưng TẮT
+    # ---- mặt dưới: lật quanh trục X hoặc Y, khối tạo sẵn nhưng TẮT
     warnings = []
     if recesses:
-        flipped = [(adding, _mirror(s)) for adding, s in ops]
-        back = Solid(_mirror(base), flipped)
-        back_shapes = [_outline_shape(_mirror(base))] + [_outline_shape(s) for _, s in flipped]
+        core.require(flip in ("X", "Y"), tr("Trục lật chỉ nhận X hoặc Y", "Flip axis must be X or Y"))
+        flipped = [(adding, _mirror(s, flip)) for adding, s in ops]
+        turned = _mirror(base, flip)
+        back = Solid(turned, flipped)
+        back_shapes = [_outline_shape(turned)] + [_outline_shape(s) for _, s in flipped]
         back_outer = outline_of(back, back_shapes)
 
         def under_depth(p):
@@ -312,12 +315,18 @@ def import_model(data, general):
             return round(spans[0][0] - bottom, 4) if spans else None
         _area_blocks(lambda kind, name, **kw: block(kind, name, enabled=False, **kw),
                      tr("Mặt dưới", "Bottom"), back_shapes, back_outer, under_depth, recesses, None, general, notes)
-        warnings.append(tr("Có phần khoét ở MẶT DƯỚI. Các khối 'Mặt dưới' đang TẮT: cắt xong mặt trên, lật chi "
-                           "tiết quanh trục X (đổi trước ra sau), giữ tâm X, Y, đặt Z0 lại ở mặt đang hướng lên, "
-                           "rồi chỉ bật các khối đó.",
-                           "There are cuts on the BOTTOM face. 'Bottom' blocks are OFF: after the top side, flip "
-                           "the part about the X axis, keep the X, Y centre, set Z0 on the face now up, then "
-                           "enable only those blocks."))
+        swap = tr("đổi trước ra sau", "front goes to back") if flip == "X" else tr("đổi trái sang phải",
+                                                                                  "left goes to right")
+        xs = [q[0] for q in area.polygon(outer)[1]]
+        ys = [q[1] for q in area.polygon(outer)[1]]
+        size = f"X {core.fmt(round(max(xs) - min(xs), 2))} x Y {core.fmt(round(max(ys) - min(ys), 2))} mm"
+        warnings.append(tr(f"Có phần khoét ở MẶT DƯỚI. Các khối 'Mặt dưới' đang TẮT: cắt xong mặt trên, lật chi "
+                           f"tiết quanh trục {flip} ({swap}), giữ tâm X, Y, đặt Z0 lại ở mặt đang hướng lên, rồi "
+                           f"chỉ bật các khối đó. Chi tiết {size}. Muốn lật trục kia: chọn lại rồi nhập lại JSON.",
+                           f"There are cuts on the BOTTOM face. 'Bottom' blocks are OFF: after the top side, flip "
+                           f"the part about the {flip} axis ({swap}), keep the X, Y centre, set Z0 on the face now "
+                           f"up, then enable only those blocks. Part size {size}. For the other axis: change it and "
+                           "import the JSON again."))
 
     notes.append(tr(f"Đường cắt rời tính cho dao {core.fmt(tool)} mm; đổi dao thì phải nhập lại JSON.",
                     f"The cut-out path is for a {core.fmt(tool)} mm tool; re-import if the tool changes."))
@@ -331,11 +340,11 @@ def import_model(data, general):
                     f"{core.fmt(height)} mm thick, on a spoil board. No holding tabs."))
     description = f"Design name: {data.get('name', '')}\nNote: JSON-of-CAD, Z0 = top of part\n"
     if warnings:
-        description += "WARNING: bottom face blocks are OFF. Flip the part about the X axis for them.\n"
+        description += f"WARNING: bottom face blocks are OFF. Flip the part about the {flip} axis for them.\n"
     return blocks, description, warnings + notes
 
 
-def load_model(path, general):
+def load_model(path, general, flip="X"):
     with open(path, encoding="utf-8-sig") as f:
         data = json.load(f)
-    return import_model(data, general)
+    return import_model(data, general, flip)

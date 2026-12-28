@@ -25,6 +25,7 @@ class App(tk.Tk):
         self.title(f"Block Gcode Generator {core.VERSION} (Python) - NBP Team (IOP)")
         self.blocks, self.gcode, self.images = [], "", []
         self.view = None
+        self.flip = "X"                     # trục lật phôi cho mặt dưới
         self.blinking = False
         problem = None
         try:
@@ -48,6 +49,14 @@ class App(tk.Tk):
                               (tr("Nhập JSON CAD", "Import CAD JSON"), self.import_cad),
                               (tr("Xem 3D", "3D view"), self.show_3d)]:
             ttk.Button(bar, text=text, command=command).pack(side="left", padx=2)
+        label = ttk.Label(bar, text=tr("Lật mặt dưới:", "Flip for bottom:"))
+        label.pack(side="left", padx=(8, 2))
+        axes = [tr("Quanh trục X", "About X"), tr("Quanh trục Y", "About Y")]
+        flip = ttk.Combobox(bar, values=axes, state="readonly", width=12)
+        flip.current("XY".index(self.flip))
+        flip.pack(side="left")
+        flip.bind("<<ComboboxSelected>>", lambda _: setattr(self, "flip", "XY"[flip.current()]))
+        tooltips.attach("app", "flip", label, flip)
         self.lamp = tk.Canvas(bar, width=18, height=18, highlightthickness=0)
         self.lamp.pack(side="right")
         choice = ttk.Combobox(bar, values=list(lang.LANGUAGES.values()), state="readonly", width=11)
@@ -395,7 +404,7 @@ class App(tk.Tk):
                                           filetypes=[("JSON", "*.json")])
         if not path:
             return
-        blocks, description, notes = cadjson.load_model(path, general)
+        blocks, description, notes = cadjson.load_model(path, general, self.flip)
         core.build_program(copy.deepcopy(blocks))      # thử sinh: lỗi thì giữ nguyên danh sách cũ
         self.blocks = blocks
         self.gcode = ""
