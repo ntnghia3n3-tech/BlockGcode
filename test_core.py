@@ -129,11 +129,14 @@ def gap(q):          # khoang cach den bien that: chu nhat 100 x 60 khuyet nua t
 for cut_, run in toolpath(blocks[2]):
     for p0, p1 in zip(run, run[1:]) if cut_ else []:
         assert abs(gap(p1[:2]) - 2) < 0.01, p1
-skip = cadjson.import_model(dict(model, operations=[rect(12, 28, 1, -5)]), G)
-assert "WARNING" in skip[1] and [b["type"] for b in skip[0]] == ["points"]
-tri = {"operation": "subtract", "shape": {"type": "triangular_prism", "height": 12, "vertices": [[0, 0], [9, 0], [0, 9]]}}
+# mat duoi: khoi 'Mat duoi' tao san nhung tat, toa do y doi dau
+low = cadjson.import_model(dict(model, operations=[rect(12, 10, 1, -5, y=8)]), G)
+assert "WARNING" in low[1] and [(b["type"], b["enabled"]) for b in low[0]] == [("points", True), ("area", False)]
+assert low[0][1]["params"]["dz"] == 0.5
+ys = [p[1] for c, run in toolpath(low[0][1]) if c for p in run if p[2] < -0.4]
+assert -11.01 < min(ys) and max(ys) < -4.99, (min(ys), max(ys))   # tam dao trong hoc y = -13..-3
 small = {"operation": "subtract", "shape": {"type": "triangular_prism", "height": 12, "vertices": [[0, 0], [5, 0], [0, 5]]}}
-for bad in ({"operation": "add", "shape": model["operations"][1]["shape"]}, cyl(1, 0, 0), small,
+for bad in (cyl(1, 0, 0), small,
             rect(9, 9, 2, 0), {"operation": "subtract", "shape": {"type": "cylinder", "radius": 5, "height": 10, "rotation": 90}},
             cyl(1.5, 20, 0)):
     try:
@@ -167,3 +170,40 @@ grid = [(x / 4, y / 4) for x in range(-80, 101) for y in range(-40, 33)]
 core_area = [q for q in grid if geo2d.inside(("poly", V), q) and min(geo2d.distance(e, q) for e in sides) >= 2]
 assert core_area and all(min(geo2d.distance(e, q) for e in tracks) <= 2.01 for q in core_area)
 print("OK hoc tam giac")
+
+# add: tru loi tren mat va tai noi ra ngoai bien
+def plus(shape):
+    return {"operation": "add", "shape": shape}
+boss = plus({"type": "cylinder", "radius": 8, "height": 3, "position": [0, 0, 6.5]})
+ear = plus({"type": "box", "length": 20, "width": 10, "height": 10, "position": [0, 35, 0]})
+hole = cyl(3, 0, 0, h=30)
+blocks = cadjson.import_model(dict(model, operations=[boss, ear, cyl(5, -30, 0), hole]), G)[0]
+assert [b["type"] for b in blocks] == ["area", "area", "points"], [b["name"] for b in blocks]
+assert [(b["params"]["z0"], b["params"]["dz"]) for b in blocks[:2]] == [(0.0, 3.0), (-3.0, 10.1)]
+assert blocks[2]["params"]["dz"] == 13.1
+core.build_program(blocks)
+for c, run in toolpath(blocks[0]):           # quanh tru loi: tam dao khong vao gan hon R + 8, ke ca khi cat
+    for p in run if c else []:
+        r = math.hypot(p[0], p[1])
+        assert p[2] > -1e-6 or r > 10 - 0.02 or r <= 1 + 0.02, p      # trong lo giua tru duoc phep
+for c, run in toolpath(blocks[0]):           # chay nhanh phai o tren dinh phan loi
+    for p0, p1 in zip(run, run[1:]) if not c else []:
+        if math.dist(p0[:2], p1[:2]) > 1e-6:
+            assert min(p0[2], p1[2]) > 0, (p0, p1)
+pts = [p for c, run in toolpath(blocks[1]) if c for p in run if p[2] < -12]
+for p in pts:                                # lop xuyen: chi cat trong hai lo
+    assert math.hypot(p[0] + 30, p[1]) < 3.01 or math.hypot(p[0], p[1]) < 1.01, p
+assert pts
+try:
+    cadjson.import_model(dict(model, operations=[plus({"type": "cylinder", "radius": 3, "height": 3, "position": [0, 0, -6.5]})]), G)
+except ValueError:
+    pass
+else:
+    raise AssertionError("loi mat duoi")
+# co hep 1,3 mm giua thanh va mieng ham ho: dao phai duoc ra ngoai bien de don sach
+neck = dict(model, base={"type": "box", "length": 60, "width": 30, "height": 4},
+            operations=[cyl(12.7, 30, 0), rect(12, 30, 1, -2, x=22)])
+b = cadjson.import_model(neck, G)[0][-1]
+floor = [p for c, run in toolpath(b) if c for p in run if abs(p[2] + 0.5) < 1e-6]
+assert min(math.dist(p[:2], (16.5, 0)) for p in floor) < 2.01
+print("OK add va mat duoi")

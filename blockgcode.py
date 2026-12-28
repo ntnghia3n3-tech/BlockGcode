@@ -16,7 +16,7 @@ from lang import tr
 HERE = os.path.dirname(os.path.abspath(__file__))
 KINDS = list(core.TITLES)
 PICTURES = {"box": "box.png", "tube": "tube.png", "points": "points.png",
-            "file": None, "thread": "thread.png"}
+            "file": None, "thread": "thread.png", "area": None}
 
 
 class App(tk.Tk):
@@ -130,7 +130,7 @@ class App(tk.Tk):
                 continue
             caption = ttk.Label(parent, text=tr(*label))
             caption.grid(row=row, column=0, sticky="nw", padx=2)
-            if key == "points":
+            if key in ("points", "shape"):
                 box = tk.Text(parent, width=28, height=9)
                 box.grid(row=row, column=1, sticky="w")
                 box.insert("1.0", default)

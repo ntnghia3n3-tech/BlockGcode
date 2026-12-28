@@ -9,9 +9,11 @@ import os
 import re
 import unicodedata
 
+import area
+import geo2d
 from lang import tr
 
-VERSION = "0.6"      # doi so nay thi ghi them vao CHANGELOG.md
+VERSION = "0.7"      # doi so nay thi ghi them vao CHANGELOG.md
 EPS = 1e-6
 
 # ---------------------------------------------------------------- 1. Tham so
@@ -43,6 +45,7 @@ FIELDS = {
              ("dz", _DZ, 1.0), ("entry", ("Cách xuống sâu", "Depth entry"), "plunge"), *_MOTION],
     "points": [_Z0, ("dz", _DZ, 0.1), ("invert", ("Đảo chiều mỗi lớp", "Reverse each layer"), False),
                ("points", ("N: X, Y, T, R",) * 2, "1: 2, 5.5\n2: 4, 3\n")],
+    "area": [_Z0, ("dz", _DZ, 0.1), ("shape", ("Dữ liệu vùng", "Area data"), "")],
     "file": [("path", ("File .cur", ".cur file"), ""), _Z0, ("dz", _DZ, 1.0)],
     "thread": [_X0, _Y0, _Z0, ("dz", ("Chiều dài ren DZ (mm)", "Thread length DZ (mm)"), 3.0),
                ("pitch", ("Bước ren (mm)", "Pitch (mm)"), 1.0),
@@ -55,7 +58,8 @@ FIELDS = {
                ("left", ("Ren trái", "Left hand"), False)],
 }
 TITLES = {"box": ("Hộp", "Box"), "tube": ("Ống", "Tube"), "points": ("Điểm", "Points"),
-          "file": ("Từ file", "From file"), "thread": ("Ren", "Thread")}
+          "file": ("Từ file", "From file"), "thread": ("Ren", "Thread"),
+          "area": ("Vùng", "Area")}
 
 
 def title(kind):
@@ -467,6 +471,45 @@ def gen_points(w, p, g, ox, oy):
     follow(w, g, segments, p["z0"], p["dz"], p["invert"])
 
 
+def gen_area(w, p, g, ox, oy):
+    """Dọn một vùng theo từng lớp Z, chừa phần giữ. Z an toàn phải cao hơn Z0 của chi tiết (mặt cao nhất)."""
+    t, feed, zs, safe = g["tool"], g["feed"], g["zspeed"], g["zsafe"]
+    require(safe > 0, tr("Vùng: Z an toàn phải > 0 vì có thể còn phần lồi tới Z = 0",
+                         "Area: safe Z must be > 0 because raised features may reach Z = 0"))
+    domain, keep, open_edge = area.decode(p["shape"])
+    region = area.Region(domain, keep, t / 2, open_edge)
+    plan = area.ordered(region, area.toolpath_runs(region, min(t * (1 - g["overlap"] / 100), t / 2)))
+    require(bool(plan), tr("Vùng quá hẹp so với dao", "The area is too narrow for the tool"))
+
+    previous = p["z0"]
+    w.rapid(z=safe)
+    for z in z_levels(p["z0"], p["dz"], g["zstep"]):
+        down = False
+        for linked, run in plan:
+            x, y = run[0]["a"][0] + ox, run[0]["a"][1] + oy
+            if down and linked:
+                w.line(feed, x=x, y=y)
+            else:
+                if down:
+                    w.rapid(z=safe)
+                w.rapid(x=x, y=y)
+                w.rapid(z=min(previous + 0.5, safe))
+                w.line(zs, z=z, exact=True)
+                down = True
+            for piece in run:
+                bx, by = piece["b"][0] + ox, piece["b"][1] + oy
+                if piece["c"] is None or geo2d.length(piece) < 0.05:
+                    w.line(feed, x=bx, y=by)
+                    continue
+                n = max(1, math.ceil(geo2d.sweep(piece) / (math.pi / 2) - 1e-6))
+                for k in range(1, n + 1):
+                    qx, qy = geo2d.point_at(piece, k / n)
+                    w.arc(feed, qx + ox, qy + oy, piece["r"], cw=not piece["ccw"])
+        w.rapid(z=safe)
+        w.dwell(g["wait"])
+        previous = z
+
+
 def read_cur(path):
     require(os.path.isfile(path), tr(f"Không tìm thấy file: {path}", f"File not found: {path}"))
     with open(path, encoding="utf-8-sig", errors="replace") as f:
@@ -527,7 +570,7 @@ def gen_thread(w, p, g, ox, oy):
 
 
 GENERATORS = {"box": gen_box, "tube": gen_tube, "points": gen_points,
-              "file": gen_file, "thread": gen_thread}
+              "file": gen_file, "thread": gen_thread, "area": gen_area}
 
 
 # ---------------------------------------------------------------- 4. Chuong trinh

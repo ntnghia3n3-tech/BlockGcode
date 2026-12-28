@@ -1,5 +1,11 @@
 # Nhật ký thay đổi
 
+## 0.7 - 2026-12-28
+
+- `Nhập JSON CAD` làm được `add`: phần nối ra ngoài biên và phần nhô cao hơn mặt base.
+- Khối mới `Vùng`: dọn một vùng theo từng lớp Z, chừa phần cao hơn.
+- Phần khoét ở mặt dưới thành khối `Mặt dưới`, tạo sẵn nhưng tắt (lật quanh trục X).
+
 ## 0.6 - 2026-12-28
 
 - `Nhập JSON CAD` làm được hốc tam giác nằm trong lòng, xuyên hoặc không xuyên, thành khối `Điểm`.

@@ -3,11 +3,14 @@
 Gốc máy: Z = 0 ở mặt trên chi tiết (base); X, Y giữ nguyên toạ độ trong JSON.
 - Hình khoét xuyên nằm trên biên (mọi loại) đi vào đường biên, cắt bằng một khối Điểm sau cùng.
 - Lỗ, hốc nằm trong lòng: trụ thành khối Ống, hộp thành khối Hộp, tam giác thành khối Điểm.
-- Hốc ở mặt dưới: không gia công được từ phía trên, ghi cảnh báo.
-Chưa làm được: add, hốc kín. Khi đó KHÔNG sinh khối nào.
+- Có "add": mọi bậc cao thấp thành khối Vùng (dọn từng bậc, chừa phần cao hơn); Z0 = đỉnh cao nhất.
+- Phần khoét ở mặt dưới: khối Vùng cho lần gá thứ hai (lật quanh trục X), tạo sẵn nhưng tắt.
+Chưa làm được: hốc kín, phần treo, phần lồi ở mặt dưới. Khi đó KHÔNG sinh khối nào.
 """
 import json
+import math
 
+import area
 import core
 import geo2d
 from lang import tr
@@ -61,29 +64,91 @@ def _outline_shape(s):
     return ("poly", [(x + u, y + v) for u, v in s["vertices"]])
 
 
-def import_model(data, general):
-    """data: JSON đã đọc; general: thông số chung. Trả về (blocks, mô tả, các lưu ý)."""
-    core.require(isinstance(data, dict) and data.get("schema_version") == "1.0"
-                 and data.get("units") == "mm" and isinstance(data.get("operations"), list),
-                 tr("Không phải file JSON-of-CAD 1.0 đơn vị mm", "Not a JSON-of-CAD 1.0 file in mm"))
-    base = _shape(data.get("base"), "base")
-    core.require(base["type"] == "box", tr("base phải là hộp", "base must be a box"))
-    core.check_general(general)
+def _mirror(shape):
+    """Lật phôi quanh trục X: y đổi dấu."""
+    out = dict(shape)
+    x, y, z = shape["position"]
+    out["position"] = [x, -y, z]
+    if "vertices" in out:
+        out["vertices"] = [(u, -v) for u, v in shape["vertices"]]
+    return out
+
+
+class Solid:
+    """Vật liệu tại mỗi điểm (x, y): các khoảng Z sau khi áp lần lượt add / subtract."""
+
+    def __init__(self, base, ops):
+        self.parts = [(True, base)] + ops
+        self.outlines = [_outline_shape(s) for _, s in self.parts]
+        self.cache = {}
+
+    def intervals(self, p):
+        if p not in self.cache:
+            out = []
+            for (adding, shape), outline in zip(self.parts, self.outlines):
+                if not geo2d.inside(outline, p):
+                    continue
+                z = shape["position"][2]
+                lo, hi = round(z - shape["height"] / 2, 6), round(z + shape["height"] / 2, 6)
+                if adding:
+                    for a, b in [i for i in out if i[1] >= lo - EPS and i[0] <= hi + EPS]:
+                        out.remove((a, b))
+                        lo, hi = min(lo, a), max(hi, b)
+                    out.append((lo, hi))
+                else:
+                    cut = []
+                    for a, b in out:
+                        cut += [(u, v) for u, v in ((a, min(b, lo)), (max(a, hi), b)) if v - u > EPS]
+                    out = cut
+            self.cache[p] = out
+        return self.cache[p]
+
+
+def _levels(outer, depth, step=0.25):
+    """Lấy mẫu trong biên chi tiết: các độ sâu bề mặt có thật (None = lỗ thủng)."""
+    poly = area.polygon(outer)
+    xs, ys = [q[0] for q in poly[1]], [q[1] for q in poly[1]]
+    found = set()
+    y = min(ys) + 0.0137                      # lệch nhẹ để mẫu không rơi đúng lên cạnh
+    while y < max(ys):
+        x = min(xs) + 0.0171
+        while x < max(xs):
+            if geo2d.inside(poly, (x, y)):
+                found.add(depth((x, y)))
+            x += step
+        y += step
+    return found
+
+
+def _area_blocks(block, name, shapes, outer, depth, levels, through_at, general, notes):
+    """Một khối Vùng cho mỗi bậc: dọn từ độ sâu bậc trước đến bậc này, chừa phần cao hơn."""
+    tool, previous = general["tool"], 0.0
+    for number, level in enumerate(levels, 1):
+        def higher(p, level=level):
+            d = depth(p)
+            return d is not None and d < level - EPS
+        keep = geo2d.boundary(shapes, higher)
+        extra = THROUGH if through_at is not None and abs(level - through_at) < EPS else 0.0
+        title = f"{name} {number}"
+        block("area", title, z0=round(-previous, 4) + 0.0, dz=round(level - previous + extra, 4),
+              shape=area.encode(outer, keep, not extra))
+        step = min(tool * (1 - general["overlap"] / 100), tool / 2)
+        missed = area.leftover(outer, keep, tool / 2, not extra, step)
+        if missed > 0.5:
+            notes.append(tr(f"{title}: còn sót khoảng {missed:.1f} mm2 (góc trong bị lượn, hoặc khe hẹp hơn dao)",
+                            f"{title}: about {missed:.1f} mm2 is left (rounded inner corners, or gaps narrower "
+                            "than the tool)"))
+        previous = level
+
+
+def _plain_front(ops, block, general, outer, base, notes, problems):
+    """Không có 'add': lỗ thành khối Ống, hốc hộp thành khối Hộp, tam giác thành khối Điểm."""
     tool, thick = general["tool"], base["height"]
     top = base["position"][2] + thick / 2
     full_depth = round(thick + THROUGH, 4)
-
-    blocks, notes, problems, skipped = [], [], [], []
     through, pockets = [], []                      # (số phép, hình) / (số phép, hình, chiều sâu)
-    for index, item in enumerate(data["operations"], 1):
+    for index, (_, shape) in enumerate(ops, 1):
         where = tr(f"Phép {index}", f"Operation {index}")
-        core.require(isinstance(item, dict) and item.get("operation") in ("add", "subtract"),
-                     tr(f"{where}: operation phải là add hoặc subtract",
-                        f"{where}: operation must be add or subtract"))
-        shape = _shape(item.get("shape"), where)
-        if item["operation"] == "add":
-            problems.append(tr(f"{where}: 'add' chưa làm được", f"{where}: 'add' is not supported yet"))
-            continue
         z = shape["position"][2]
         upper = z + shape["height"] / 2 - top          # so với mặt trên chi tiết
         lower = z - shape["height"] / 2 - top
@@ -94,33 +159,11 @@ def import_model(data, general):
             through.append((index, shape))
         elif upper > -EPS:
             pockets.append((index, shape, round(-lower, 4)))
-        elif lower <= -thick + EPS:
-            skipped.append(tr(f"{where}: hốc sâu {core.fmt(upper + thick)} mm ở MẶT DƯỚI chưa được gia công "
-                              "(phải lật phôi)",
-                              f"{where}: {core.fmt(upper + thick)} mm recess on the BOTTOM face is NOT machined "
-                              "(flip the part)"))
-        else:
+        elif lower > -thick + EPS:
             problems.append(tr(f"{where}: hốc kín bên trong, phay 3 trục không tới được",
                                f"{where}: closed cavity, cannot be milled"))
-
-    # ---- đường biên: base trừ các hình khoét xuyên
-    shapes = [_outline_shape(base)] + [_outline_shape(s) for _, s in through]
-
-    def material(p):
-        return geo2d.inside(shapes[0], p) and not any(geo2d.inside(s, p) for s in shapes[1:])
-
-    outer = [lp for lp in geo2d.boundary(shapes, material) if geo2d.area(lp) < 0]
-    core.require(len(outer) == 1, tr(f"Chi tiết bị chia thành {len(outer)} mảnh, chưa làm được",
-                                     f"The part splits into {len(outer)} pieces, not supported"))
-    outer = outer[0]
     on_outline = set().union(*(p["src"] for p in outer))
-    silhouette = ("poly", [geo2d.point_at(p, k / 32) for p in outer for k in range(32)])
-
-    def block(kind, name, **params):
-        full = {key: default for key, _, default in core.FIELDS[kind]}
-        full.update(params)
-        blocks.append({"type": kind, "name": name, "enabled": True,
-                       "params": full, "general": dict(general)})
+    silhouette = area.polygon(outer)
 
     def inner(index, shape, depth):
         """Khối cho một lỗ hoặc hốc nằm trong lòng."""
@@ -161,8 +204,8 @@ def import_model(data, general):
                             f"{where}: sharp corners get radius {core.fmt(tool / 2)} mm"))
 
     jobs = list(pockets)
-    for k, (index, shape) in enumerate(through, 1):
-        if k in on_outline:
+    for index, shape in through:
+        if index in on_outline:
             continue                                        # đã nằm trong đường biên
         outline = _outline_shape(shape)
         probe = outline[1] if outline[0] == "circle" else tuple(sum(c) / len(outline[1]) for c in zip(*outline[1]))
@@ -171,22 +214,125 @@ def import_model(data, general):
     for job in sorted(jobs, key=lambda j: j[0]):            # giữ thứ tự các phép trong JSON
         inner(*job)
 
+
+def import_model(data, general):
+    """data: JSON đã đọc; general: thông số chung. Trả về (blocks, mô tả, các lưu ý)."""
+    core.require(isinstance(data, dict) and data.get("schema_version") == "1.0"
+                 and data.get("units") == "mm" and isinstance(data.get("operations"), list),
+                 tr("Không phải file JSON-of-CAD 1.0 đơn vị mm", "Not a JSON-of-CAD 1.0 file in mm"))
+    base = _shape(data.get("base"), "base")
+    core.require(base["type"] == "box", tr("base phải là hộp", "base must be a box"))
+    core.check_general(general)
+    tool, thick = general["tool"], base["height"]
+    top = base["position"][2] + thick / 2
+    full_depth = round(thick + THROUGH, 4)
+
+    blocks, notes, problems = [], [], []
+    ops = []                                       # (add?, hình)
+    for index, item in enumerate(data["operations"], 1):
+        where = tr(f"Phép {index}", f"Operation {index}")
+        core.require(isinstance(item, dict) and item.get("operation") in ("add", "subtract"),
+                     tr(f"{where}: operation phải là add hoặc subtract",
+                        f"{where}: operation must be add or subtract"))
+        ops.append((item["operation"] == "add", _shape(item.get("shape"), where)))
+    has_add = any(adding for adding, _ in ops)
+
+    bottom = base["position"][2] - thick / 2
+    solid = Solid(base, ops)
+    shapes = [_outline_shape(base)] + [_outline_shape(s) for _, s in ops]
+
+    def material(p):
+        return bool(solid.intervals(p))
+
+    def outline_of(solid_, shapes_):
+        loops = [lp for lp in geo2d.boundary(shapes_, lambda p: bool(solid_.intervals(p))) if geo2d.area(lp) < 0]
+        core.require(len(loops) == 1, tr(f"Chi tiết bị chia thành {len(loops)} mảnh, chưa làm được",
+                                         f"The part splits into {len(loops)} pieces, not supported"))
+        return loops[0]
+
+    def block(kind, name, enabled=True, **params):
+        full = {key: default for key, _, default in core.FIELDS[kind]}
+        full.update(params)
+        blocks.append({"type": kind, "name": name, "enabled": enabled,
+                       "params": full, "general": dict(general)})
+
+    outer = outline_of(solid, shapes)
+
+    # ---- kiểm cả khối: mỗi điểm chỉ được có một khoảng vật liệu, không lồi xuống dưới mặt đáy
+    top, under = -math.inf, set()
+
+    def probe(p):
+        nonlocal top
+        spans = solid.intervals(p)
+        core.require(len(spans) <= 1, tr("Có hốc kín hoặc phần treo, phay 3 trục không tới được",
+                                         "Closed cavity or overhang, cannot be milled with 3 axes"))
+        if spans:
+            lo, hi = spans[0]
+            core.require(lo > bottom - EPS, tr("Có phần lồi ở MẶT DƯỚI (thấp hơn đáy base), chưa làm được",
+                                               "Raised feature on the BOTTOM face, not supported"))
+            top = max(top, hi)
+            under.add(round(lo - bottom, 4))
+        return None
+
+    _levels(outer, probe)
+    height = round(top - bottom, 4)                 # bề dày phôi cần có
+    recesses = sorted(d for d in under if d > EPS)  # độ sâu các bậc ở mặt dưới
+
+    if has_add:
+        def depth(p):
+            spans = solid.intervals(p)
+            return round(top - spans[0][1], 4) if spans else None
+        found = _levels(outer, depth)
+        levels = sorted({d for d in found if d is not None and d > EPS} | ({height} if None in found else set()))
+        _area_blocks(block, tr("Phay hạ", "Level"), shapes, outer, depth, levels,
+                     height if None in found else None, general, notes)
+        if top - (base["position"][2] + thick / 2) > EPS:
+            notes.append(tr(f"Z0 nằm ở đỉnh phần lồi, cao hơn mặt base {core.fmt(top - bottom - thick)} mm.",
+                            f"Z0 is the top of the raised features, {core.fmt(top - bottom - thick)} mm above "
+                            "the base top."))
+    else:
+        _plain_front(ops, block, general, outer, base, notes, problems)
+
     core.require(not problems, tr("Không nhập được JSON CAD:\n", "Cannot import the CAD JSON:\n")
                  + "\n".join(problems))
     path = geo2d.offset(outer, tool / 2)                    # biên ngoài luôn cắt sau cùng
-    block("points", tr("Cắt rời", "Cut out"), z0=0.0, dz=full_depth, invert=False,
+    block("points", tr("Cắt rời", "Cut out"), z0=0.0, dz=round(height + THROUGH, 4), invert=False,
           points=geo2d.to_points(path, core.fmt))
+
+    # ---- mặt dưới: lật quanh trục X, khối tạo sẵn nhưng TẮT
+    warnings = []
+    if recesses:
+        flipped = [(adding, _mirror(s)) for adding, s in ops]
+        back = Solid(_mirror(base), flipped)
+        back_shapes = [_outline_shape(_mirror(base))] + [_outline_shape(s) for _, s in flipped]
+        back_outer = outline_of(back, back_shapes)
+
+        def under_depth(p):
+            spans = back.intervals(p)
+            return round(spans[0][0] - bottom, 4) if spans else None
+        _area_blocks(lambda kind, name, **kw: block(kind, name, enabled=False, **kw),
+                     tr("Mặt dưới", "Bottom"), back_shapes, back_outer, under_depth, recesses, None, general, notes)
+        warnings.append(tr("Có phần khoét ở MẶT DƯỚI. Các khối 'Mặt dưới' đang TẮT: cắt xong mặt trên, lật chi "
+                           "tiết quanh trục X (đổi trước ra sau), giữ tâm X, Y, đặt Z0 lại ở mặt đang hướng lên, "
+                           "rồi chỉ bật các khối đó.",
+                           "There are cuts on the BOTTOM face. 'Bottom' blocks are OFF: after the top side, flip "
+                           "the part about the X axis, keep the X, Y centre, set Z0 on the face now up, then "
+                           "enable only those blocks."))
 
     notes.append(tr(f"Đường cắt rời tính cho dao {core.fmt(tool)} mm; đổi dao thì phải nhập lại JSON.",
                     f"The cut-out path is for a {core.fmt(tool)} mm tool; re-import if the tool changes."))
     w, h = base["length"] + 2 * tool, base["width"] + 2 * tool
+    xs = [q[0] for q in area.polygon(outer)[1]]
+    ys = [q[1] for q in area.polygon(outer)[1]]
+    w, h = round(max(xs) - min(xs) + 4 * tool / 2, 4), round(max(ys) - min(ys) + 4 * tool / 2, 4)
     notes.append(tr(f"Phôi phải rộng hơn {core.fmt(w)} x {core.fmt(h)} mm (chưa kể chỗ kẹp), "
-                    f"dày {core.fmt(thick)} mm, lót tấm hy sinh. Không có vấu giữ.",
+                    f"dày {core.fmt(height)} mm, lót tấm hy sinh. Không có vấu giữ.",
                     f"Stock must be larger than {core.fmt(w)} x {core.fmt(h)} mm (plus clamping), "
-                    f"{core.fmt(thick)} mm thick, on a spoil board. No holding tabs."))
+                    f"{core.fmt(height)} mm thick, on a spoil board. No holding tabs."))
     description = f"Design name: {data.get('name', '')}\nNote: JSON-of-CAD, Z0 = top of part\n"
-    description += "".join(f"WARNING: {s}\n" for s in skipped)
-    return blocks, description, skipped + notes
+    if warnings:
+        description += "WARNING: bottom face blocks are OFF. Flip the part about the X axis for them.\n"
+    return blocks, description, warnings + notes
 
 
 def load_model(path, general):

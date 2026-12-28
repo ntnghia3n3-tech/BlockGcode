@@ -22,7 +22,8 @@ Python 3.8+, chỉ thư viện chuẩn (Tkinter). `tools/draw_thread.py` cần P
 | `core.py` | Bảng tham số `GENERAL`, `FIELDS` -> `Writer` -> `gen_*` -> `build_program`, `toolpath` -> lưu/nạp |
 | `blockgcode.py` | `App`: giao diện chính, Block Train, Log |
 | `run.bat` | Chạy trên Windows (CRLF, chỉ ASCII) |
-| `cadjson.py` | `import_model`: JSON-of-CAD 1.0 (kho ntnghia3n3-tech/JSON-of-CAD) -> khối. Hình xuyên trên biên -> đường cắt rời (khối points, sinh sau cùng); trong lòng -> tube/box, tam giác -> points (`geo2d.triangle_pocket`); hốc mặt dưới -> cảnh báo. Chưa làm: `add` |
+| `cadjson.py` | `import_model`: JSON-of-CAD 1.0 -> khối. Không `add`: `_plain_front` (tube/box/points). Có `add`: `_area_blocks` theo từng bậc (`Solid` = khoảng Z tại mỗi điểm). Biên ngoài -> points `Cắt rời`. Mặt dưới -> khối area TẮT, lật quanh trục X (y đổi dấu) |
+| `area.py` | Khối `area`: dữ liệu JSON {open, domain, keep}; quét ngang + chạy sát thành; `leftover` báo diện tích sót. open=1 cho tâm dao ra ngoài biên tối đa R-0.05; lớp xuyên thủng open=0 |
 | `geo2d.py` | `boundary` (biên đúng, đoạn + cung, vật liệu bên phải), `offset` (có kiểm chống lẹm), `to_points` |
 | `lang.py` | `tr(vi, en)`, `current`, `load/save` (`~/.blockgcode.json`) |
 | `tooltips.py` | Bảng `TEXT` chú giải (khoá `nhóm.tham_số` hoặc `tham_số`). Thêm tham số thì phải thêm chú giải, nếu không GUI báo lỗi khi mở |

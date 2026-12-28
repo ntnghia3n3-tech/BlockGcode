@@ -52,9 +52,10 @@ Trochoidal tốn thời gian và dòng lệnh hơn nhiều. Nó có lợi chủ 
 - Gốc: Z = 0 ở mặt trên chi tiết, X và Y như trong JSON (tâm mô hình).
 - Hình khoét xuyên nằm trên biên (trụ, hộp, tam giác) đi vào đường biên. Lỗ trong lòng thành khối Ống, hốc hộp thành khối Hộp, hốc tam giác thành khối Điểm chạy các tam giác đồng dạng từ trong ra (góc trong lượn bán kính dao). Lỗ xuyên cắt sâu thêm 0,1 mm.
 - Cuối danh sách luôn là khối `Điểm` tên `Cắt rời`: đường biên dời ra ngoài nửa đường kính dao, chạy cùng chiều kim đồng hồ. Độ sâu chỉnh ở `Chiều sâu DZ` rồi bấm `Cập nhật`. **Đổi đường kính dao thì phải nhập lại JSON.**
-- Hốc ở mặt dưới không được gia công; cảnh báo ghi trong Nhật ký và đầu file G-code.
+- **Có `add`:** mỗi bậc cao thấp thành một khối `Vùng` (`Phay hạ 1, 2, ...`), lỗ cũng nằm trong các khối này. `Z0` là đỉnh phần cao nhất, phôi dày bằng cả phần lồi.
+- **Mặt dưới:** khối `Mặt dưới` được tạo sẵn nhưng **tắt**. Cắt xong mặt trên, lật chi tiết quanh trục X (đổi trước ra sau), giữ tâm X, Y, đặt lại Z0 ở mặt đang hướng lên, rồi chỉ bật các khối đó. Nếu lật quanh trục Y thì tọa độ sẽ sai.
 - Phôi phải lớn hơn chi tiết ít nhất một đường kính dao mỗi phía, chưa kể chỗ kẹp. Chưa có vấu giữ.
-- Chưa làm được: `add`, hốc kín, chỗ lõm hẹp hơn dao. Khi đó không tạo khối nào.
+- Chưa làm được: hốc kín, phần treo, phần lồi ở mặt dưới, chỗ lõm trên biên hẹp hơn dao. Khi đó không tạo khối nào.
 
 ## Xem đường cắt 3D
 
@@ -113,6 +114,7 @@ Lưu ý: hình dạng rãnh ren phụ thuộc hình dạng mũi dao. `Đường 
 | `blockgcode.py` | Giao diện chính |
 | `run.bat` | Chạy chương trình trên Windows |
 | `cadjson.py` | Đọc JSON-of-CAD, tạo khối |
+| `area.py` | Đường dao dọn vùng của khối `Vùng` |
 | `geo2d.py` | Đường biên và đường dao cắt biên |
 | `lang.py` | Hai ngôn ngữ Việt / Anh |
 | `tooltips.py` | Chú giải tham số |

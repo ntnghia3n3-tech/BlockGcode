@@ -97,6 +97,11 @@ TEXT = {  # khoá: (tiếng Việt, English)
     "points.points": (
         "Mỗi dòng 'N: X, Y, T, R'. T: 0 thẳng, 1 cung cùng chiều kim đồng hồ, -1 ngược chiều. R > 0 cung bé, R < 0 cung lớn. T và R mô tả đoạn từ điểm này đến điểm sau. Số thập phân dùng dấu chấm.",
         "One 'N: X, Y, T, R' per line. T: 0 line, 1 clockwise arc, -1 counter-clockwise. R > 0 short arc, R < 0 long arc. T and R describe the segment to the next point. Use a dot for decimals."),
+    "area.z0": ("Mặt Z bắt đầu dọn (mm). Đã cắt hết phía trên mức này.",
+                "Z level where clearing starts (mm). Everything above is already removed."),
+    "area.dz": ("Chiều sâu dọn thêm (mm), tính từ Z0 xuống.", "Depth to clear below Z0 (mm)."),
+    "area.shape": ("Biên vùng và phần giữ lại, do Nhập JSON CAD tạo. Không nên sửa tay.",
+                   "Area and kept parts, made by CAD JSON import. Do not edit by hand."),
     "file.path": (
         "File .cur: số điểm N, rồi N toạ độ X, rồi N toạ độ Y, mỗi số một dòng.",
         ".cur file: point count N, then N X values, then N Y values, one number per line."),
