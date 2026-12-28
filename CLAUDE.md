@@ -22,6 +22,7 @@ Python 3.8+, chỉ thư viện chuẩn (Tkinter). `tools/draw_thread.py` cần P
 | `core.py` | Bảng tham số `GENERAL`, `FIELDS` -> `Writer` -> `gen_*` -> `build_program`, `toolpath` -> lưu/nạp |
 | `blockgcode.py` | `App`: giao diện chính, Block Train, Log |
 | `run.bat` | Chạy trên Windows (CRLF, chỉ ASCII) |
+| `cadjson.py` | `import_model`: JSON-of-CAD 1.0 (kho ntnghia3n3-tech/JSON-of-CAD) -> khối. Tất cả hoặc không gì. Đợt 2 (chưa làm): `add`, tam giác: cần khối phá vùng 2D bất kỳ theo từng lát Z |
 | `lang.py` | `tr(vi, en)`, `current`, `load/save` (`~/.blockgcode.json`) |
 | `tooltips.py` | Bảng `TEXT` chú giải (khoá `nhóm.tham_số` hoặc `tham_số`). Thêm tham số thì phải thêm chú giải, nếu không GUI báo lỗi khi mở |
 | `outline.py` | `contours` (lưới khoảng cách + marching squares, ô lưới bán kính/12), `wireframe` |
@@ -62,6 +63,7 @@ Bước ngang: `T*(1 - overlap/100)`. `zspeed` cho hạ dao, `feed` cho cắt ng
 - `motion` (box, tube): `straight` hoặc `troch` (`trochoid`: vòng G3 đủ 360 độ + G1 tiến một bước). Chỉ mở rãnh đầu (box) / vòng ngoài (tube), các đường thường giữ nguyên nên biên cuối không đổi. `rloop`, `step` = 0 nghĩa là tự chọn 0.25T, 0.1T. `straight` phải cho G-code giống hệt bản 0.2.
 - **tube**: tâm `(x0, y0)`, bán kính ngoài `rmax`, trong `rmin`. Vòng ngoài cùng G3, các vòng trong G2.
   `rmin = 0` cho đĩa đặc; `rmax = T/2` thành khoan.
+- **cutout**: `(x0, y0)` là tâm chữ nhật `dx x dy`; tâm dao chạy ngoài, cách `T/2`, cùng chiều kim đồng hồ, góc cung R = T/2. Dùng `follow`. Không có vấu giữ.
 - **points**: mỗi dòng `N: x, y, T, R`; T, R của điểm i mô tả đoạn i -> i+1 (0 thẳng, 1 = G2, -1 = G3).
   `invert`: lớp sau đi ngược, đảo G2/G3. Đường hở không invert thì nhấc dao về đầu.
 - **file**: file `.cur` gồm N, rồi N giá trị x, rồi N giá trị y, mỗi dòng một số. Chỉ đoạn thẳng. Dùng chung `follow` với points.

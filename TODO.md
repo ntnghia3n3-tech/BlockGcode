@@ -3,7 +3,7 @@
 Chủ dự án muốn gom đủ nhiều rồi sửa một thể. Chưa làm khi chưa được yêu cầu.
 Mục mới ghi tiếp vào cuối. Mục đã xong thì xoá và cập nhật README.md, CLAUDE.md.
 
-Hiện không còn mục nào được yêu cầu.
+- Nhập JSON-of-CAD đợt 2: `add`, lăng trụ tam giác (đã đề xuất, chờ lệnh).
 
 ## Ý chưa được yêu cầu
 

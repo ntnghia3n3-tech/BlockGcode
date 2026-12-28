@@ -6,6 +6,7 @@ import traceback
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+import cadjson
 import core
 import lang
 import tooltips
@@ -15,7 +16,7 @@ from lang import tr
 HERE = os.path.dirname(os.path.abspath(__file__))
 KINDS = list(core.TITLES)
 PICTURES = {"box": "box.png", "tube": "tube.png", "points": "points.png",
-            "file": None, "thread": "thread.png"}
+            "file": None, "thread": "thread.png", "cutout": None}
 
 
 class App(tk.Tk):
@@ -44,6 +45,7 @@ class App(tk.Tk):
                               (tr("Lưu khối", "Save blocks"), self.save_blocks),
                               (tr("Nạp khối", "Load blocks"), lambda: self.load_blocks(False)),
                               (tr("Nối thêm khối", "Append blocks"), lambda: self.load_blocks(True)),
+                              (tr("Nhập JSON CAD", "Import CAD JSON"), self.import_cad),
                               (tr("Xem 3D", "3D view"), self.show_3d)]:
             ttk.Button(bar, text=text, command=command).pack(side="left", padx=2)
         self.lamp = tk.Canvas(bar, width=18, height=18, highlightthickness=0)
@@ -75,6 +77,7 @@ class App(tk.Tk):
         code_tab, self.code_view = self._text_tab("G-code")
         self.log_tab, self.log_view = self._text_tab(tr("Nhật ký", "Log"))
         self.code_tab = code_tab
+        self.log_view.configure(wrap="word")      # dong luu y dai phai doc duoc het
         self.output.bind("<<NotebookTabChanged>>", self._tab_changed)
 
         lower = ttk.Frame(self, padding=4)
@@ -384,6 +387,26 @@ class App(tk.Tk):
             self.description.insert("1.0", description)
         self._refresh(len(self.blocks) - 1)
         self.log(tr("Đã nạp", "Loaded") + f" {len(blocks)} " + tr("khối từ", "blocks from") + f" {path}")
+
+    def import_cad(self):
+        """Thay danh sách khối bằng các khối sinh từ mô hình JSON-of-CAD."""
+        general = core.parse_params(core.GENERAL, {k: f[0]() for k, f in self.general.items()})
+        path = filedialog.askopenfilename(title=tr("Chọn mô hình JSON-of-CAD", "Select a JSON-of-CAD model"),
+                                          filetypes=[("JSON", "*.json")])
+        if not path:
+            return
+        blocks, description, notes = cadjson.load_model(path, general)
+        core.build_program(copy.deepcopy(blocks))      # thử sinh: lỗi thì giữ nguyên danh sách cũ
+        self.blocks = blocks
+        self.gcode = ""
+        self.code_view.delete("1.0", "end")
+        self.description.delete("1.0", "end")
+        self.description.insert("1.0", description)
+        self._refresh(len(blocks) - 1)
+        self.log(tr("Đã tạo", "Created") + f" {len(blocks)} " + tr("khối từ", "blocks from") + f" {path}")
+        for note in notes:
+            self.log(tr("LƯU Ý: ", "NOTE: ") + note)
+        self.output.select(self.log_tab)
 
     def show_3d(self):
         if not self.blocks:

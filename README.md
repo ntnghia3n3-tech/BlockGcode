@@ -45,6 +45,16 @@ Lỗi được ghi vào tab Nhật ký. Đèn đỏ góc phải nhấp nháy đ�
 
 Trochoidal tốn thời gian và dòng lệnh hơn nhiều. Nó có lợi chủ yếu khi tăng được `Bước Z`; với `Bước Z` nhỏ như mặc định thì gần như không cần.
 
+## Nhập mô hình JSON-of-CAD
+
+Đặt đường kính dao và các thông số chung trước, rồi bấm `Nhập JSON CAD`. Danh sách khối hiện tại bị **thay thế**.
+
+- Gốc: Z = 0 ở mặt trên chi tiết, X và Y như trong JSON (tâm mô hình).
+- Khoét trụ thành khối Ống, khoét hộp thành khối Hộp (góc trong lượn bán kính dao). Lỗ xuyên cắt sâu thêm 0,1 mm.
+- Cuối danh sách luôn là khối `Cắt rời` quanh `base`, sâu bằng chiều dày + 0,1 mm. Muốn để lại một lớp mỏng giữ chi tiết thì sửa `Chiều sâu DZ` rồi bấm `Cập nhật`.
+- Phôi phải lớn hơn chi tiết ít nhất một đường kính dao mỗi phía, chưa kể chỗ kẹp. Chưa có vấu giữ.
+- Chưa làm được: `add`, lăng trụ tam giác, hốc kín. Gặp các hình này thì không tạo khối nào và lý do ghi trong Nhật ký.
+
 ## Xem đường cắt 3D
 
 Bấm `Xem 3D`. Mỗi khối một màu. Đánh dấu khối cần vẽ ở cột trái.
@@ -101,6 +111,7 @@ Lưu ý: hình dạng rãnh ren phụ thuộc hình dạng mũi dao. `Đường 
 | `core.py` | Tham số, sinh G-code cho 5 loại khối, lưu/nạp |
 | `blockgcode.py` | Giao diện chính |
 | `run.bat` | Chạy chương trình trên Windows |
+| `cadjson.py` | Đọc JSON-of-CAD, tạo khối |
 | `lang.py` | Hai ngôn ngữ Việt / Anh |
 | `tooltips.py` | Chú giải tham số |
 | `outline.py` | Tính biên vùng cắt |

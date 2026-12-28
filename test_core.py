@@ -105,3 +105,32 @@ for d in ("X", "Y"):
     radii = [math.hypot(q[0], q[1]) for cut, run in toolpath(blk) if cut for q in run]
     assert min(radii) >= 5 - 0.01 and max(radii) <= 10 + 0.01
 print("OK trochoidal")
+
+# Cat roi: tam dao luon cach hinh chu nhat dung ban kinh dao; nhap JSON CAD
+import cadjson
+for cut, run in toolpath(block("cutout", dx=40, dy=30)):
+    for q in run if cut else []:
+        d = math.hypot(max(abs(q[0]) - 20, 0), max(abs(q[1]) - 15, 0))
+        assert abs(d - 2) < 0.01, q
+G = {k: d for k, _, d in core.GENERAL}
+model = {"schema_version": "1.0", "name": "t", "units": "mm",
+         "base": {"type": "box", "length": 100, "width": 60, "height": 10},
+         "operations": [
+             {"operation": "subtract", "shape": {"type": "cylinder", "radius": 2.5, "height": 10, "position": [-35, -15, 0]}},
+             {"operation": "subtract", "shape": {"type": "box", "length": 20, "width": 10, "height": 4, "position": [0, 0, 5]}}]}
+blocks, _, _ = cadjson.import_model(model, G)
+assert [b["type"] for b in blocks] == ["tube", "box", "cutout"]
+assert blocks[0]["params"]["dz"] == 10.1 and blocks[1]["params"]["dz"] == 2 and blocks[2]["params"]["dz"] == 10.1
+assert (blocks[1]["params"]["x0"], blocks[1]["params"]["y0"]) == (10, 5)
+core.build_program(blocks)
+for bad in ({"operation": "add", "shape": model["operations"][1]["shape"]},
+            {"operation": "subtract", "shape": {"type": "cylinder", "radius": 1, "height": 10}},
+            {"operation": "subtract", "shape": {"type": "box", "length": 9, "width": 9, "height": 2}},
+            {"operation": "subtract", "shape": {"type": "cylinder", "radius": 5, "height": 10, "rotation": 90}}):
+    try:
+        cadjson.import_model(dict(model, operations=[bad]), G)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError(bad)
+print("OK json cad")

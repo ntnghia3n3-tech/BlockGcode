@@ -7,6 +7,12 @@ DELAY_MS = 600
 
 # khoa "nhom.tham_so" duoc uu tien hon khoa "tham_so"
 TEXT = {  # khoá: (tiếng Việt, English)
+    "cutout.x0": ("Toạ độ X của tâm hình chữ nhật cần cắt rời (mm).", "X of the centre of the rectangle to cut out (mm)."),
+    "cutout.y0": ("Toạ độ Y của tâm hình chữ nhật cần cắt rời (mm).", "Y of the centre of the rectangle to cut out (mm)."),
+    "cutout.dx": ("Kích thước chi tiết theo X (mm). Dao chạy bên ngoài kích thước này.",
+                  "Part size along X (mm). The tool runs outside this size."),
+    "cutout.dy": ("Kích thước chi tiết theo Y (mm). Dao chạy bên ngoài kích thước này.",
+                  "Part size along Y (mm). The tool runs outside this size."),
     "motion": (
         "Trochoidal: dao đi vòng tròn nhỏ tiến dần để mở rãnh đầu tiên (Hộp) hoặc vòng ngoài cùng (Ống), sau đó chạy như thường.",
         "Trochoidal: the tool moves in small advancing circles to open the first slot (Box) or the outer ring (Tube), then runs as normal."),

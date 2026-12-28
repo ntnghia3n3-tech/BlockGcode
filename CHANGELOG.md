@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## 0.4 - 2026-12-28
+
+- Nút `Nhập JSON CAD`: đọc mô hình JSON-of-CAD, tạo khối cho khoét trụ và khoét hộp.
+- Khối mới `Cắt rời`: chạy quanh biên ngoài của chi tiết, độ sâu chỉnh riêng.
+
 ## 0.3 - 2026-12-27
 
 - Hộp và Ống có thêm `Chạy ngang`: Thường hoặc Trochoidal, với bán kính vòng và bước tiến mỗi vòng.
