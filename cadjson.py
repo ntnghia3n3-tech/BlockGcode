@@ -2,7 +2,8 @@
 
 Gốc máy: Z = 0 ở mặt trên chi tiết (base); X, Y giữ nguyên toạ độ trong JSON.
 - Hình khoét xuyên nằm trên biên (mọi loại) đi vào đường biên, cắt bằng một khối Điểm sau cùng.
-- Lỗ, hốc nằm trong lòng: trụ thành khối Ống, hộp thành khối Hộp, tam giác thành khối Điểm.
+- Lỗ, hốc nằm trong lòng: trụ thành khối Ống, hộp thành khối Hộp, tam giác thành khối Điểm;
+  hốc hở ra cạnh thành khối Vùng.
 - Có "add": mọi bậc cao thấp thành khối Vùng (dọn từng bậc, chừa phần cao hơn); Z0 = đỉnh cao nhất.
 - Phần khoét ở mặt dưới: khối Vùng cho lần gá thứ hai (lật quanh trục X hoặc Y), tạo sẵn nhưng tắt.
 Chưa làm được: hốc kín, phần treo, phần lồi ở mặt dưới. Khi đó KHÔNG sinh khối nào.
@@ -115,10 +116,23 @@ def _levels(outer, depth, step=0.25):
         x = min(xs) + 0.0171
         while x < max(xs):
             if geo2d.inside(poly, (x, y)):
-                found.add(depth((x, y)))
+                d = depth((x, y))
+                # đa giác lấy mẫu lệch cung thật chút ít: mẫu "thủng" sát biên không phải lỗ
+                if d is not None or min(geo2d.distance(p, (x, y)) for p in outer) > 0.05:
+                    found.add(d)
             x += step
         y += step
     return found
+
+
+def _note_leftover(title, result, notes):
+    missed, spot = result
+    if missed > 0.5:
+        where = f"X {spot[0]:.1f}, Y {spot[1]:.1f}"
+        notes.append(tr(f"{title}: còn sót khoảng {missed:.1f} mm2, chỗ lớn nhất ở {where} (góc trong bị lượn, "
+                        "hoặc khe, lỗ hẹp hơn dao)",
+                        f"{title}: about {missed:.1f} mm2 is left, largest spot at {where} (rounded inner corners, "
+                        "or gaps and holes narrower than the tool)"))
 
 
 def _area_blocks(block, name, shapes, outer, depth, levels, through_at, general, notes):
@@ -134,15 +148,11 @@ def _area_blocks(block, name, shapes, outer, depth, levels, through_at, general,
         block("area", title, z0=round(-previous, 4) + 0.0, dz=round(level - previous + extra, 4),
               shape=area.encode(outer, keep, not extra))
         step = min(tool * (1 - general["overlap"] / 100), tool / 2)
-        missed = area.leftover(outer, keep, tool / 2, not extra, step)
-        if missed > 0.5:
-            notes.append(tr(f"{title}: còn sót khoảng {missed:.1f} mm2 (góc trong bị lượn, hoặc khe hẹp hơn dao)",
-                            f"{title}: about {missed:.1f} mm2 is left (rounded inner corners, or gaps narrower "
-                            "than the tool)"))
+        _note_leftover(title, area.leftover(outer, keep, tool / 2, not extra, step), notes)
         previous = level
 
 
-def _plain_front(ops, block, general, outer, base, notes, problems):
+def _plain_front(ops, block, general, outer, base, solid, shapes, notes, problems):
     """Không có 'add': lỗ thành khối Ống, hốc hộp thành khối Hộp, tam giác thành khối Điểm."""
     tool, thick = general["tool"], base["height"]
     top = base["position"][2] + thick / 2
@@ -165,6 +175,27 @@ def _plain_front(ops, block, general, outer, base, notes, problems):
                                f"{where}: closed cavity, cannot be milled"))
     on_outline = set().union(*(p["src"] for p in outer))
     silhouette = area.polygon(outer)
+
+    holes = [shapes[i] for i, _ in through if i not in on_outline]
+
+    def is_open(outline):
+        """Hốc chạm hoặc vượt biên ngoài: dao phải chạy ra ngoài biên mới dọn hết góc."""
+        if outline[0] == "circle":
+            c, r = outline[1:]
+            rim = [(c[0] + r * math.cos(k / 36 * math.pi), c[1] + r * math.sin(k / 36 * math.pi)) for k in range(72)]
+        else:
+            pts = outline[1]
+            rim = [geo2d.add(a, geo2d.sub(b, a), k / 40) for a, b in zip(pts, pts[1:] + pts[:1]) for k in range(40)]
+        return any(not geo2d.inside(silhouette, q) or min(geo2d.distance(p, q) for p in outer) < 1e-3 for q in rim)
+
+    def open_pocket(index, shape, depth):
+        outline = shapes[index]
+        keep = geo2d.boundary(shapes, lambda p: not geo2d.inside(outline, p) and (
+            bool(solid.intervals(p)) or any(geo2d.inside(h, p) for h in holes)))
+        title = tr("Bậc hở", "Open step") + f" {index}"
+        block("area", title, z0=0.0, dz=depth, shape=area.encode(outer, keep, True))
+        step = min(tool * (1 - general["overlap"] / 100), tool / 2)
+        _note_leftover(title, area.leftover(outer, keep, tool / 2, True, step), notes)
 
     def inner(index, shape, depth):
         """Khối cho một lỗ hoặc hốc nằm trong lòng."""
@@ -213,7 +244,10 @@ def _plain_front(ops, block, general, outer, base, notes, problems):
         if geo2d.inside(silhouette, probe):
             jobs.append((index, shape, full_depth))
     for job in sorted(jobs, key=lambda j: j[0]):            # giữ thứ tự các phép trong JSON
-        inner(*job)
+        if job[2] < full_depth - EPS and is_open(shapes[job[0]]):
+            open_pocket(*job)
+        else:
+            inner(*job)
 
 
 def import_model(data, general, flip="X"):
@@ -279,7 +313,8 @@ def import_model(data, general, flip="X"):
     height = round(top - bottom, 4)                 # bề dày phôi cần có
     recesses = sorted(d for d in under if d > EPS)  # độ sâu các bậc ở mặt dưới
 
-    if has_add:
+    # hạ cả mặt trên: đỉnh thật thấp hơn mặt base, cũng tính theo bậc từ đỉnh thật
+    if has_add or top < base["position"][2] + thick / 2 - EPS:
         def depth(p):
             spans = solid.intervals(p)
             return round(top - spans[0][1], 4) if spans else None
@@ -292,7 +327,7 @@ def import_model(data, general, flip="X"):
                             f"Z0 is the top of the raised features, {core.fmt(top - bottom - thick)} mm above "
                             "the base top."))
     else:
-        _plain_front(ops, block, general, outer, base, notes, problems)
+        _plain_front(ops, block, general, outer, base, solid, shapes, notes, problems)
 
     core.require(not problems, tr("Không nhập được JSON CAD:\n", "Cannot import the CAD JSON:\n")
                  + "\n".join(problems))

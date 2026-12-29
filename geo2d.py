@@ -47,6 +47,8 @@ def line_circle(a, b, c, r):
     u, w = sub(b, a), sub(a, c)
     A = u[0] ** 2 + u[1] ** 2
     B = 2 * (u[0] * w[0] + u[1] * w[1])
+    if abs(abs(cross(u, w)) / math.sqrt(A) - r) < 1e-6:       # tiếp xúc
+        return [add(a, u, -B / (2 * A))]
     disc = B * B - 4 * A * (w[0] ** 2 + w[1] ** 2 - r * r)
     if disc < -1e-9:
         return []
@@ -61,6 +63,8 @@ def circle_circle(c1, r1, c2, r2):
     x = (d * d + r1 * r1 - r2 * r2) / (2 * d)
     h = math.sqrt(max(r1 * r1 - x * x, 0))
     u = ((c2[0] - c1[0]) / d, (c2[1] - c1[1]) / d)
+    if min(abs(d - r1 - r2), abs(d - abs(r1 - r2))) < 1e-6:   # tiếp xúc
+        return [add(c1, u, r1 if d > max(r1, r2) or r1 > r2 else -r1)]
     m = add(c1, u, x)
     return [add(m, (-u[1], u[0]), s * h) for s in (-1, 1)]
 
@@ -170,11 +174,19 @@ def boundary(shapes, material):
         loop = [rest.pop(0)]
         while math.dist(loop[-1]["b"], loop[0]["a"]) > 1e-5:
             following = [p for p in rest if math.dist(p["a"], loop[-1]["b"]) <= 1e-5]
-            if len(following) != 1:
-                raise ValueError(tr("Biên chi tiết có chỗ chạm nhau tại một điểm, không tính được",
-                                    "The outline touches itself at a point, cannot compute it"))
-            rest.remove(following[0])
-            loop.append(following[0])
+            if not following:
+                raise ValueError(tr("Biên chi tiết không khép kín, không tính được",
+                                    "The outline is not closed, cannot compute it"))
+            if len(following) > 1:                  # hai vòng chạm nhau tại một điểm: rẽ trái nhất để tách chúng
+                last, here = loop[-1], loop[-1]["b"]
+                u = sub(here, point_at(last, 1 - min(0.5, 0.01 / length(last))))
+
+                def turn(p):
+                    v = sub(point_at(p, min(0.5, 0.01 / length(p))), here)
+                    return math.atan2(cross(u, v), u[0] * v[0] + u[1] * v[1])
+                following.sort(key=turn, reverse=True)
+            nearest = next(i for i, p in enumerate(rest) if p is following[0])
+            loop.append(rest.pop(nearest))
         loops.append(_merge(loop))
     return loops
 

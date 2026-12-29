@@ -214,3 +214,33 @@ for axis, cx, cy in (("X", 20, -8), ("Y", -20, 8)):
     mid = [(min(p[i] for p in pts) + max(p[i] for p in pts)) / 2 for i in (0, 1)]
     assert abs(mid[0] - cx) < 0.1 and abs(mid[1] - cy) < 0.1, (axis, mid)
 print("OK add va mat duoi")
+
+# Cac loi tim ra bang mo phong cat phoi ao (0.9)
+def names(ops, base=None, **g):
+    return cadjson.import_model(dict(model, base=base or model["base"], operations=ops), dict(G, **g))[0]
+step = names([rect(3, 60, 4, 5, x=48.5)])                 # bac hep hon dao nhung ho ra canh
+assert [b["type"] for b in step] == ["area", "points"]
+xs = [p[0] for c, run in toolpath(step[0]) if c for p in run if p[2] < -1.9 and abs(p[1]) < 30]
+assert min(xs) > 49 - 0.01
+low = names([rect(120, 80, 4, 5)])                         # ha ca mat tren 2 mm: phoi con day 8
+assert low[-1]["params"]["dz"] == 8.1
+names([cyl(5, 20, 25, h=4, z=4)])                          # hoc tiep xuc canh y = 30
+fit = names([boss, cyl(2, -30, 0, h=30)])                  # lo dung bang dao khi co add
+assert any(math.dist(p[:2], (-30, 0)) < 0.01 and p[2] < -13 for b in fit[:-1] for c, run in toolpath(b) if c for p in run)
+# bac thu hai: G0 xuong khong duoc cham dai phoi sot ngoai bien (bac truoc phai quet het cho bac sau di toi)
+import area
+ops = [plus({"type": "cylinder", "radius": 3, "height": 4, "position": [-25, 15, 0]}), cyl(5, -18.5, 13, h=1, z=1.5),
+       plus({"type": "cylinder", "radius": 3, "height": 2, "position": [1.5, -6, 3]})]
+b = names(ops, {"type": "box", "length": 50, "width": 30, "height": 4}, tool=2.0)
+def floor_of(block):
+    z = -block["params"]["dz"] + block["params"]["z0"]
+    return [{"a": p[:2], "b": q[:2], "c": None} for c, run in toolpath(block) if c for p, q in zip(run, run[1:])
+            if abs(p[2] - z) < 1e-6 and abs(q[2] - z) < 1e-6 and math.dist(p[:2], q[:2]) > 1e-6]
+first = floor_of(b[0])
+for s in floor_of(b[1]):
+    for k in range(24):
+        q = (s["a"][0] + 0.95 * math.cos(k * math.pi / 12), s["a"][1] + 0.95 * math.sin(k * math.pi / 12))
+        assert min(geo2d.distance(e, q) for e in first) < 1.03, q
+# lo cat qua bien khi co add: khong duoc sinh them bac xuyen thung gia
+assert [b["type"] for b in names([boss, cyl(9, 20, 28, h=30)])] == ["area", "points"]
+print("OK loi tu mo phong")

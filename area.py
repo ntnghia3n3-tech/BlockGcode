@@ -127,15 +127,22 @@ def toolpath_runs(region, stepover):
         y = y0 + (y1 - y0) * i / rows
         line = {"a": (min(xs) - region.margin - 0.01, y), "b": (max(xs) + region.margin + 0.01, y), "c": None}
         pieces += clip(line, region.allowed)
-    for piece in list(_walls_offset(region.keep_loops, region.radius)) + region.domain:
+    # Vòng ngoài cùng tâm dao được tới. Thiếu nó, bậc sâu hơn có thể đâm vào dải phôi sót ngoài biên.
+    edge = list(_walls_offset([region.domain], region.margin)) if region.margin else region.domain
+    for piece in list(_walls_offset(region.keep_loops, region.radius)) + edge:
         pieces += clip(piece, region.allowed)
-    runs = []
+    runs, spots = [], []
+    for loop in region.keep_loops:
+        for p in loop:                         # lỗ vừa khít dao: chỉ hạ dao tại tâm
+            if p["c"] is not None and p["ccw"] and abs(p["r"] - region.radius) <= 1e-3 and region.allowed(p["c"]):
+                if not any(math.dist(p["c"], q["a"]) < 1e-3 for q in spots):
+                    spots.append({"a": p["c"], "b": p["c"], "c": None})
     for p in pieces:
         if runs and math.dist(runs[-1][-1]["b"], p["a"]) < 2e-3:
             runs[-1].append(p)
         else:
             runs.append([p])
-    return runs
+    return runs + [[p] for p in spots]
 
 
 def reverse(run):
@@ -166,7 +173,7 @@ def ordered(region, runs):
 
 
 def leftover(domain, keep, radius, open_edge, stepover, cell=0.25):
-    """Diện tích (mm2) đáng lẽ phải dọn nhưng dao không tới (góc trong, khe hẹp)."""
+    """(diện tích mm2 dao không tới được, tâm của chỗ sót lớn nhất): góc trong, khe hẹp, lỗ nhỏ hơn dao."""
     region = Region(domain, keep, radius, open_edge)
     xs = [q[0] for q in region.outer[1]]
     ys = [q[1] for q in region.outer[1]]
@@ -183,11 +190,20 @@ def leftover(domain, keep, radius, open_edge, stepover, cell=0.25):
                     for j in range(j0 - reach, j0 + reach + 1):
                         if math.hypot(x0 + i * cell - qx, y0 + j * cell - qy) <= radius + 0.05:
                             covered.add((i, j))
-    missed = 0
+    missed = set()
     for i in range(int((max(xs) - x0) / cell) + 1):
         for j in range(int((max(ys) - y0) / cell) + 1):
             q = (x0 + i * cell, y0 + j * cell)
             if (i, j) not in covered and geo2d.inside(region.outer, q) and not region.in_keep(q):
-                missed += 1
-    return missed * cell * cell
-
+                missed.add((i, j))
+    total, largest = len(missed), []
+    while missed:
+        group = [missed.pop()]
+        for i, j in group:                     # gom các ô kề nhau thành một chỗ
+            for near in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                if near in missed:
+                    missed.remove(near)
+                    group.append(near)
+        largest = max(largest, group, key=len)
+    spot = tuple(sum(c[k] for c in largest) / len(largest) * cell + (x0, y0)[k] for k in (0, 1)) if largest else None
+    return total * cell * cell, spot

@@ -1,5 +1,16 @@
 # Nhật ký thay đổi
 
+## 0.9 - 2026-12-29
+
+Sửa các lỗi của `Nhập JSON CAD`, tìm ra bằng mô phỏng cắt phôi ảo trên nhiều mô hình:
+
+- **Nguy hiểm (có từ 0.7):** khi có `add`, dao có thể chạy nhanh G0 cắm vào dải phôi sót ngoài biên ở bậc thứ hai.
+- Bậc hở ra cạnh bị sót góc, bậc hẹp hơn dao bị từ chối oan: giờ thành khối `Vùng` tên `Bậc hở`.
+- Hạ cả mặt trên: cắt rời không đủ sâu. Giờ Z0 tính từ mặt cao nhất còn lại.
+- Lỗ bằng đúng đường kính dao bị bỏ sót khi có `add`.
+- Từ chối oan khi hình tiếp xúc nhau, hoặc khi lỗ cắt qua biên có `add`.
+- Ghi chú "còn sót" có thêm vị trí chỗ sót lớn nhất.
+
 ## 0.8 - 2026-12-28
 
 - Thêm ô chọn `Lật mặt dưới`: quanh trục X hoặc trục Y. Chọn trước khi nhập JSON CAD.
