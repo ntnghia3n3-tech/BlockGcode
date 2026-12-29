@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## 0.11 - 2026-12-29
+
+- Khối `Ren` có ô `Tự bù độ sâu` cho dao ren răng nhọn 60 độ. File khối cũ giữ nguyên độ sâu cũ.
+
 ## 0.10 - 2026-12-29
 
 - Vấu giữ: khối `Điểm` có thêm số vấu, bề rộng, chiều cao. Chọn sẵn khi nhập JSON CAD (mặc định 4 vấu, 3 x 1 mm).

@@ -150,6 +150,9 @@ TEXT = {  # khoá: (tiếng Việt, English)
     "thread.dr": (
         "Chiều sâu ăn thêm theo bán kính ở mỗi lát (mm).",
         "Depth added in each pass, measured along the radius (mm)."),
+    "thread.autocomp": (
+        "Chỉ áp dụng khi chọn Dao ren. Răng nhọn phải cắt sâu thêm theo bán kính: 0,108 x bước ren (ren trong), 0,217 x bước ren (ren ngoài). Ren ngoài: đường kính chân phải bằng đường kính đỉnh - 1,0825 x bước ren.",
+        "Used only with a Thread mill. A sharp tooth must cut deeper (radius): 0.108 x pitch (internal), 0.217 x pitch (external). External: minor diameter must be major - 1.0825 x pitch."),
     "thread.comp": (
         "Cộng thêm vào chiều sâu ren theo bán kính (mm). Số dương cắt sâu hơn, ren lắp lỏng hơn.",
         "Added to the thread depth along the radius (mm). Positive cuts deeper, looser fit."),

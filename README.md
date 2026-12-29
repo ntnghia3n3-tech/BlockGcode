@@ -75,6 +75,10 @@ Thư viện dao nằm đầu mục `Thông số chung`: chọn để điền, `+
 
 Mỗi khối nhớ dao riêng. Khi khối sau dùng dao khác, chương trình tắt trục chính và dừng ở `M0`: thay dao, đặt lại Z0, rồi bấm Cycle Start.
 
+## Tự bù độ sâu ren
+
+Đáy rãnh ren hệ mét có đoạn phẳng rộng P/8 (ren trong) hoặc P/4 (ren ngoài), P là bước ren. Răng dao nhọn phải cắt sâu thêm theo bán kính để rãnh rộng đúng: 0,108 x P cho ren trong, 0,217 x P cho ren ngoài. Bật `Tự bù độ sâu` trong khối Ren (chỉ có tác dụng với `Dao ren`, góc 60 độ). `Bù thêm bằng tay` được cộng vào, dùng để chỉnh sau khi cắt thử. Với ren ngoài, đường kính chân phải là đường kính đỉnh - 1,0825 x P.
+
 ## Xem đường cắt 3D
 
 Bấm `Xem 3D`. Mỗi khối một màu. Đánh dấu khối cần vẽ ở cột trái.
@@ -119,7 +123,7 @@ Kiểm tra cả đơn vị của lệnh `G4 P` trong Mach3 (giây hay mili giây
 
 ## Chỉnh ren cho vừa
 
-`Bù độ sâu` là lượng ăn thêm theo bán kính. Số dương làm ren ngoài nhỏ đi, ren trong rộng ra, nên lắp lỏng hơn.
+`Bù thêm bằng tay` là lượng ăn thêm theo bán kính. Số dương làm ren ngoài nhỏ đi, ren trong rộng ra, nên lắp lỏng hơn.
 Gợi ý: để 0, cắt thử, nếu chặt thì tăng mỗi lần 0.05 mm. Dao bị đẩy lệch khi cắt thì thêm 1 đến 2 `Số lát vét thêm`.
 
 Lưu ý: hình dạng rãnh ren phụ thuộc hình dạng mũi dao. `Đường kính dao (mm)` phải là đường kính tại đỉnh lưỡi, nên đo bằng thước hoặc kính hiển vi.

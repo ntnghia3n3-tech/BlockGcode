@@ -356,6 +356,16 @@ class App(tk.Tk):
         if kind == "thread" and general["ttype"] == "flat":
             self.log(f"{block['name']}: " + tr("LƯU Ý: đang chọn dao phẳng, không tạo được ren nhọn. Hãy chọn Dao ren.",
                                                "NOTE: a flat end mill cannot make a V thread. Choose Thread mill."))
+        if kind == "thread" and general["ttype"] == "thread" and params["autocomp"]:
+            self.log(f"{block['name']}: " + tr("bù độ sâu tổng cộng", "total depth compensation")
+                     + f" = {core.fmt(core.thread_comp(general, params))} mm")
+            standard = params["major"] - 1.0825 * params["pitch"]
+            if not params["female"] and abs(params["minor"] - standard) > 0.02 * params["pitch"]:
+                self.log(f"{block['name']}: " + tr(
+                    f"LƯU Ý: ren ngoài tự bù cần đường kính chân {core.fmt(standard)} mm, đang nhập "
+                    f"{core.fmt(params['minor'])} mm nên độ sâu sẽ lệch.",
+                    f"NOTE: auto compensation for an external thread needs minor diameter {core.fmt(standard)} mm, "
+                    f"you entered {core.fmt(params['minor'])} mm, so the depth will be off."))
         if "dz" in params:
             rest = params["dz"] % general["zstep"]
             rest = general["zstep"] if rest < 1e-6 else rest

@@ -69,7 +69,7 @@ Bước ngang: `T*(1 - overlap/100)`. `zspeed` cho hạ dao, `feed` cho cắt ng
 - **points**: mỗi dòng `N: x, y, T, R`; T, R của điểm i mô tả đoạn i -> i+1 (0 thẳng, 1 = G2, -1 = G3).
   `invert`: lớp sau đi ngược, đảo G2/G3. Đường hở không invert thì nhấc dao về đầu.
 - **file**: file `.cur` gồm N, rồi N giá trị x, rồi N giá trị y, mỗi dòng một số. Chỉ đoạn thẳng. Dùng chung `follow` với points.
-- **thread**: phay ren bằng xoắn ốc đi xuống. Chiều sâu theo bán kính `(major-minor)/2 + comp`, mỗi lát `dr`, thêm `spring` lát vét.
+- **thread**: phay ren bằng xoắn ốc đi xuống. Chiều sâu theo bán kính `(major-minor)/2 + thread_comp`, mỗi lát `dr`, thêm `spring` lát vét.
   Ren ngoài: r từ `major/2 + T/2` vào đến `minor/2 + T/2`. Ren trong: từ `minor/2 - T/2` ra đến `major/2 - T/2`.
   Phải = G2, trái = G3. Cuối lát rút dao theo hướng kính.
 
@@ -93,7 +93,7 @@ Mỗi khối vẽ đường tâm dao hoặc biên vùng cắt (loại trừ nhau
 - Cắt thử trên máy từng loại khối, nhất là thread và invert với cung tròn.
 - Đơn vị `G4 P` tuỳ thiết lập Mach3 (giây hoặc ms).
 - Thời gian ước tính giả định G0 = 1500 mm/phút, bỏ qua gia tốc.
-- Không có thay dao (M6), không bù bán kính dao (G41/G42).
+- Thay dao bằng `M5` + `M0` (không dùng M6), không bù bán kính dao (G41/G42).
 - Ren: biên dạng rãnh phụ thuộc hình mũi dao; phần mềm không mô hình hoá điều này.
 - Đã bỏ so với bản VB: ba ô Positive Direction (không dùng), giới hạn 30 điểm, "X then Y" (chưa từng cài đặt).
 
@@ -103,3 +103,4 @@ Mỗi khối vẽ đường tâm dao hoặc biên vùng cắt (loại trừ nhau
 - `build_program` chèn `M5`, `M0` khi `tool_code` đổi giữa hai khối. G-code không được phụ thuộc ngôn ngữ (có phép thử).
 - Vấu giữ nằm trong `follow`: `place_tabs` chọn chỗ, `split_tabs` cắt đường tại mép vấu.
 - `import_model(data, general, flip, tabs)`: `tabs = (số, rộng, cao)`; `through_extra` cộng thêm bán kính cho dao cầu.
+- Ren: `thread_comp` = tự bù (răng nhọn 60 độ, dao T một rãnh) + `comp`. `load_project` đặt `autocomp=False` cho file trước 0.11.

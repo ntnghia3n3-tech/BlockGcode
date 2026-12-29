@@ -13,7 +13,7 @@ import area
 import geo2d
 from lang import tr
 
-VERSION = "0.10"      # doi so nay thi ghi them vao CHANGELOG.md
+VERSION = "0.11"      # doi so nay thi ghi them vao CHANGELOG.md
 EPS = 1e-6
 
 # ---------------------------------------------------------------- 1. Tham so
@@ -58,7 +58,8 @@ FIELDS = {
                ("minor", ("Đường kính chân (mm)", "Minor diameter (mm)"), 7.0),
                ("major", ("Đường kính đỉnh (mm)", "Major diameter (mm)"), 8.0),
                ("dr", ("Ăn thêm mỗi lát dr (mm)", "Cut per pass dr (mm)"), 0.1),
-               ("comp", ("Bù độ sâu (mm)", "Depth compensation (mm)"), 0.0),
+               ("autocomp", ("Tự bù độ sâu (răng nhọn 60 độ)", "Auto depth compensation (sharp 60 deg)"), True),
+               ("comp", ("Bù thêm bằng tay (mm)", "Extra compensation (mm)"), 0.0),
                ("spring", ("Số lát vét thêm", "Spring passes"), 0),
                ("female", ("Ren trong", "Female (internal)"), False),
                ("left", ("Ren trái", "Left hand"), False)],
@@ -111,6 +112,17 @@ def check_general(g):
     require(g["wait"] >= 0, tr("Thời gian chờ nguội không được âm", "Cooling wait must not be negative"))
 
 
+def thread_comp(g, p):
+    """Bù độ sâu theo bán kính. Đáy rãnh ren hệ mét phẳng P/8 (ren trong) hoặc P/4 (ren ngoài);
+    răng nhọn phải ăn quá đường kính danh nghĩa để rãnh tại đó rộng đúng như vậy."""
+    if not p["autocomp"] or g["ttype"] != "thread":
+        return p["comp"]
+    require(abs(g["tangle"] - 60) < 0.01, tr("Tự bù độ sâu chỉ đúng cho góc 60 độ, hãy tắt đi và bù bằng tay",
+                                             "Auto compensation needs a 60 deg tool, turn it off and set it by hand"))
+    flat = p["pitch"] / (8 if p["female"] else 4)
+    return flat / 2 / math.tan(math.radians(30)) + p["comp"]
+
+
 def check_tool(g, kind=None, p=None):
     """Kiểm hình học dao, và dao có hợp với loại khối không."""
     shape, d, angle, neck = g["ttype"], g["tool"], g["tangle"], g["tneck"]
@@ -133,7 +145,7 @@ def check_tool(g, kind=None, p=None):
         require(kind != "thread", tr("Dao cầu không cắt ren được", "A ball nose tool cannot cut a thread"))
     if shape == "thread":
         require(kind == "thread", tr("Dao ren chỉ dùng cho khối Ren", "A thread mill works only with Thread blocks"))
-        depth = (p["major"] - p["minor"]) / 2 + p["comp"]
+        depth = (p["major"] - p["minor"]) / 2 + thread_comp(g, p)
         require(neck == 0 or depth <= (d - neck) / 2 + EPS,
                 tr(f"Cổ dao ren sẽ cạ vào phôi: ren sâu {fmt(depth)} mm, răng chỉ nhô {fmt((d - neck) / 2)} mm",
                    f"The neck would rub: thread depth {fmt(depth)} mm, tooth reach {fmt((d - neck) / 2)} mm"))
@@ -674,7 +686,7 @@ def gen_thread(w, p, g, ox, oy):
                                "Thread: need major > minor > 0"))
     require(p["spring"] >= 0, tr("Ren: số lát vét thêm không được âm",
                               "Thread: spring passes must not be negative"))
-    depth = (major - minor) / 2 + p["comp"]          # chieu sau theo BAN KINH
+    depth = (major - minor) / 2 + thread_comp(g, p)          # chieu sau theo BAN KINH
     require(depth > 0, tr("Ren: bù độ sâu làm chiều sâu <= 0",
                        "Thread: compensation makes depth <= 0"))
     n = math.ceil(depth / p["dr"] - EPS)
@@ -776,6 +788,9 @@ def load_project(path):
         text = f.read()
     if text.lstrip().startswith("{"):
         data = json.loads(text)
+        for b in data["blocks"]:                       # file trước bản 0.11: giữ nguyên độ sâu ren cũ
+            if b.get("type") == "thread":
+                b["params"].setdefault("autocomp", False)
         return data["blocks"], data.get("description", "")
     blocks = import_vb(text)
     des, description = os.path.splitext(path)[0] + ".des", ""
@@ -823,7 +838,7 @@ def import_vb(text):
         else:
             params = {"pitch": bp[1], "minor": bp[3], "major": bp[4], "female": bp[5] == -1,
                       "z0": bp[6], "dz": bp[7], "left": bp[8] == -1, "dr": bp[9],
-                      "x0": bp[10], "y0": bp[11], "comp": 0.0, "spring": 0}
+                      "x0": bp[10], "y0": bp[11], "comp": 0.0, "autocomp": False, "spring": 0}
         blocks.append({"type": kind, "name": name, "enabled": True,
                        "params": params, "general": general})
     return blocks

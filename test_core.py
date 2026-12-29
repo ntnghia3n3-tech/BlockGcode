@@ -302,3 +302,26 @@ for bad in (bl("box", TH), bl("points", TH), bl("box", dict(ttype="vbit", tool=6
 core.build_program([bl("points", dict(ttype="vbit", tool=6.0, tangle=90.0), dz=2.9)])
 assert abs(core.cut_radius(dict(G, ttype="vbit", tool=6.0, tangle=90.0, tneck=0.2), 1) - 1.1) < 1e-9
 print("OK dao")
+
+# Tu bu do sau ren: rang nhon 60 do, ranh tai duong kinh danh nghia rong P/8 (trong), P/4 (ngoai)
+import json, os, tempfile
+P = 1.5
+for female, flat in ((True, P / 8), (False, P / 4)):
+    m = bl("thread", dict(TH, tneck=3.0), major=10, minor=10 - 1.0825 * P, pitch=P, dz=6, female=female, autocomp=True)
+    reach = [math.hypot(p[0], p[1]) + (3 if female else -3) for c, run in toolpath(m) if c for p in run]
+    past = max(reach) - 5 if female else (10 - 1.0825 * P) / 2 - min(reach)
+    assert abs(2 * past * math.tan(math.radians(30)) - flat) < 2e-3, (female, past)
+off = bl("thread", TH, major=10, minor=8.5, pitch=P, autocomp=False)
+assert abs(core.thread_comp(off["general"], off["params"])) < 1e-12
+assert core.thread_comp(dict(G, ttype="flat"), dict(off["params"], autocomp=True)) == 0
+try:
+    core.build_program([bl("thread", dict(TH, tangle=55.0), major=10, minor=8.5, pitch=P, female=True, autocomp=True)])
+except ValueError:
+    pass
+else:
+    raise AssertionError("goc 55")
+old = json.loads(json.dumps(off)); del old["params"]["autocomp"]
+name = os.path.join(tempfile.mkdtemp(), "old.json")
+core.save_project(name, [old], "")
+assert core.load_project(name)[0][0]["params"]["autocomp"] is False
+print("OK bu do sau ren")
