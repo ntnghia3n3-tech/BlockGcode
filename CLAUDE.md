@@ -24,6 +24,7 @@ Python 3.8+, chỉ thư viện chuẩn (Tkinter). `tools/draw_thread.py` cần P
 | `run.bat` | Chạy trên Windows (CRLF, chỉ ASCII) |
 | `cadjson.py` | `import_model`: JSON-of-CAD 1.0 -> khối. Không `add`: `_plain_front` (tube/box/points; hốc hở ra cạnh -> area `Bậc hở`). Hạ cả mặt trên: đi như có `add`. Có `add`: `_area_blocks` theo từng bậc (`Solid` = khoảng Z tại mỗi điểm). Biên ngoài -> points `Cắt rời`. Mặt dưới -> khối area TẮT, lật quanh trục X hoặc Y (`import_model(..., flip)`, `App.flip` trên thanh công cụ) |
 | `area.py` | Khối `area`: dữ liệu JSON {open, domain, keep}; quét ngang + chạy sát thành; `leftover` báo diện tích và vị trí sót. Bất biến: bậc trước phải quét hết mọi chỗ bậc sau đi tới (vòng ngoài ở `margin`), nếu không G0 đâm phôi. open=1 cho tâm dao ra ngoài biên tối đa R-0.05; lớp xuyên thủng open=0 |
+| `toollib.py` | Thư viện dao (`~/.blockgcode_tools.json`), khoá `ttype, tool, tangle, tneck` nằm trong GENERAL của từng khối |
 | `geo2d.py` | `boundary` (biên đúng, đoạn + cung, vật liệu bên phải), `offset` (có kiểm chống lẹm), `to_points` |
 | `lang.py` | `tr(vi, en)`, `current`, `load/save` (`~/.blockgcode.json`) |
 | `tooltips.py` | Bảng `TEXT` chú giải (khoá `nhóm.tham_số` hoặc `tham_số`). Thêm tham số thì phải thêm chú giải, nếu không GUI báo lỗi khi mở |
@@ -95,3 +96,10 @@ Mỗi khối vẽ đường tâm dao hoặc biên vùng cắt (loại trừ nhau
 - Không có thay dao (M6), không bù bán kính dao (G41/G42).
 - Ren: biên dạng rãnh phụ thuộc hình mũi dao; phần mềm không mô hình hoá điều này.
 - Đã bỏ so với bản VB: ba ô Positive Direction (không dùng), giới hạn 30 điểm, "X then Y" (chưa từng cài đặt).
+
+## Dao và vấu giữ (0.10)
+
+- `core.check_tool` quyết định dao nào dùng được cho khối nào; `cut_radius` cho bề rộng vết cắt (dùng khi vẽ biên).
+- `build_program` chèn `M5`, `M0` khi `tool_code` đổi giữa hai khối. G-code không được phụ thuộc ngôn ngữ (có phép thử).
+- Vấu giữ nằm trong `follow`: `place_tabs` chọn chỗ, `split_tabs` cắt đường tại mép vấu.
+- `import_model(data, general, flip, tabs)`: `tabs = (số, rộng, cao)`; `through_extra` cộng thêm bán kính cho dao cầu.

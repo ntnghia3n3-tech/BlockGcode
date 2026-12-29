@@ -19,6 +19,30 @@ TEXT = {  # khoá: (tiếng Việt, English)
     "entry": (
         "Nhấn thẳng: hạ dao thẳng đứng, cần dao cắt được ở đáy. Xoắn ốc: vừa chạy vòng vừa hạ dần, mỗi lớp một vòng, nhẹ dao hơn.",
         "Straight plunge: the tool goes straight down and must cut with its bottom. Helix: the tool goes down along a circle, one turn per layer, with less load."),
+    "ttype": (
+        "Dao phẳng: phay hốc, lỗ, cắt rời. Dao cầu: đáy lượn tròn. Dao V: chỉ khắc rãnh bằng khối Điểm, Từ file. Dao ren: chỉ cho khối Ren.",
+        "Flat: pockets, holes, cut-out. Ball nose: round floor. V-bit: engraving only, with Points or From file. Thread mill: Thread blocks only."),
+    "tangle": (
+        "Góc toàn phần (độ), chỉ dùng cho dao V và dao ren. Ren hệ mét: 60. Dao phẳng, dao cầu bỏ qua ô này.",
+        "Full angle (deg), used by V-bit and thread mill only. Metric thread: 60. Ignored for flat and ball nose."),
+    "tneck": (
+        "Dao V: đường kính mũi (0 = nhọn). Dao ren: đường kính cổ phía trên răng, để kiểm tra cổ có cạ phôi không (0 = không kiểm). Dao phẳng, dao cầu bỏ qua ô này.",
+        "V-bit: tip diameter (0 = sharp). Thread mill: neck diameter above the tooth, used to check rubbing (0 = no check). Ignored for flat and ball nose."),
+    "app.library": (
+        "Thư viện dao. Chọn một dao để điền vào các ô bên dưới. + lưu dao đang nhập, - xoá dao đang chọn. Dao mẫu chỉ là ví dụ, hãy nhập số đo dao thật.",
+        "Tool library. Pick a tool to fill the boxes below. + saves the current tool, - deletes the selected one. Samples are only examples, enter your real tool sizes."),
+    "app.tabs": (
+        "Vấu giữ cho khối Cắt rời khi nhập JSON CAD: số vấu (0 = không có), bề rộng và chiều cao phần để lại (mm). Sau khi nhập vẫn sửa được trong khối Cắt rời.",
+        "Holding tabs for the Cut out block on CAD JSON import: count (0 = none), width and height left (mm). You can still edit them in the Cut out block."),
+    "points.tabs": (
+        "Số vấu giữ để lại dọc đường cắt, giữ chi tiết không rời ra. 0 = không có.",
+        "Number of holding tabs left along the path, so the part stays in place. 0 = none."),
+    "points.tabw": (
+        "Bề rộng vật liệu còn lại của mỗi vấu (mm), đã tính đường kính dao.",
+        "Width of material left at each tab (mm), tool diameter already included."),
+    "points.tabh": (
+        "Chiều cao vấu (mm), tính từ đáy đường cắt (Z0 - DZ) lên.",
+        "Tab height (mm), measured up from the bottom of the cut (Z0 - DZ)."),
     "tool": (
         "Đường kính dao (mm). Với ren: đường kính đo tại đỉnh lưỡi cắt.",
         "Tool diameter (mm). For threads: diameter at the tip of the cutting edge."),

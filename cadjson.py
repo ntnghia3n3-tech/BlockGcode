@@ -135,6 +135,11 @@ def _note_leftover(title, result, notes):
                         "or gaps and holes narrower than the tool)"))
 
 
+def through_extra(general):
+    """Lỗ xuyên cắt sâu thêm bao nhiêu. Dao cầu phải xuống thêm một bán kính thì thành mới đứt hẳn."""
+    return THROUGH + (general["tool"] / 2 if general["ttype"] == "ball" else 0.0)
+
+
 def _area_blocks(block, name, shapes, outer, depth, levels, through_at, general, notes):
     """Một khối Vùng cho mỗi bậc: dọn từ độ sâu bậc trước đến bậc này, chừa phần cao hơn."""
     tool, previous = general["tool"], 0.0
@@ -143,7 +148,7 @@ def _area_blocks(block, name, shapes, outer, depth, levels, through_at, general,
             d = depth(p)
             return d is not None and d < level - EPS
         keep = geo2d.boundary(shapes, higher)
-        extra = THROUGH if through_at is not None and abs(level - through_at) < EPS else 0.0
+        extra = through_extra(general) if through_at is not None and abs(level - through_at) < EPS else 0.0
         title = f"{name} {number}"
         block("area", title, z0=round(-previous, 4) + 0.0, dz=round(level - previous + extra, 4),
               shape=area.encode(outer, keep, not extra))
@@ -156,7 +161,7 @@ def _plain_front(ops, block, general, outer, base, solid, shapes, notes, problem
     """Không có 'add': lỗ thành khối Ống, hốc hộp thành khối Hộp, tam giác thành khối Điểm."""
     tool, thick = general["tool"], base["height"]
     top = base["position"][2] + thick / 2
-    full_depth = round(thick + THROUGH, 4)
+    full_depth = round(thick + through_extra(general), 4)
     through, pockets = [], []                      # (số phép, hình) / (số phép, hình, chiều sâu)
     for index, (_, shape) in enumerate(ops, 1):
         where = tr(f"Phép {index}", f"Operation {index}")
@@ -250,7 +255,7 @@ def _plain_front(ops, block, general, outer, base, solid, shapes, notes, problem
             inner(*job)
 
 
-def import_model(data, general, flip="X"):
+def import_model(data, general, flip="X", tabs=(0, 3.0, 1.0)):
     """data: JSON đã đọc; general: thông số chung; flip: trục lật cho mặt dưới ("X" hoặc "Y"). Trả về (blocks, mô tả, các lưu ý)."""
     core.require(isinstance(data, dict) and data.get("schema_version") == "1.0"
                  and data.get("units") == "mm" and isinstance(data.get("operations"), list),
@@ -258,9 +263,13 @@ def import_model(data, general, flip="X"):
     base = _shape(data.get("base"), "base")
     core.require(base["type"] == "box", tr("base phải là hộp", "base must be a box"))
     core.check_general(general)
+    general = {**{k: d for k, _, d in core.GENERAL}, **general}
+    core.check_tool(general)
+    core.require(general["ttype"] in ("flat", "ball"),
+                 tr("Nhập JSON CAD cần dao phẳng hoặc dao cầu", "CAD JSON import needs a flat or ball nose tool"))
     tool, thick = general["tool"], base["height"]
     top = base["position"][2] + thick / 2
-    full_depth = round(thick + THROUGH, 4)
+    full_depth = round(thick + through_extra(general), 4)
 
     blocks, notes, problems = [], [], []
     ops = []                                       # (add?, hình)
@@ -332,7 +341,8 @@ def import_model(data, general, flip="X"):
     core.require(not problems, tr("Không nhập được JSON CAD:\n", "Cannot import the CAD JSON:\n")
                  + "\n".join(problems))
     path = geo2d.offset(outer, tool / 2)                    # biên ngoài luôn cắt sau cùng
-    block("points", tr("Cắt rời", "Cut out"), z0=0.0, dz=round(height + THROUGH, 4), invert=False,
+    block("points", tr("Cắt rời", "Cut out"), z0=0.0, dz=round(height + through_extra(general), 4), invert=False,
+          tabs=tabs[0], tabw=tabs[1], tabh=round(tabs[2] + through_extra(general), 4),
           points=geo2d.to_points(path, core.fmt))
 
     # ---- mặt dưới: lật quanh trục X hoặc Y, khối tạo sẵn nhưng TẮT
@@ -363,6 +373,23 @@ def import_model(data, general, flip="X"):
                            f"up, then enable only those blocks. Part size {size}. For the other axis: change it and "
                            "import the JSON again."))
 
+    if general["ttype"] == "ball":
+        s = min(tool * (1 - general["overlap"] / 100), tool / 2)
+        ridge = tool / 2 - math.sqrt(tool * tool / 4 - s * s / 4)
+        notes.append(tr(f"Dao cầu: đáy hốc có gờ cao tới {ridge:.2f} mm, chân thành lượn bán kính "
+                        f"{core.fmt(tool / 2)} mm; chỗ xuyên cắt sâu thêm {core.fmt(through_extra(general))} mm.",
+                        f"Ball nose: pocket floors keep ridges up to {ridge:.2f} mm, wall feet get radius "
+                        f"{core.fmt(tool / 2)} mm; through cuts go {core.fmt(through_extra(general))} mm deeper."))
+    if tabs[0] and recesses and tabs[2] < recesses[-1] + 0.5:
+        notes.append(tr(f"Vấu cao {core.fmt(tabs[2])} mm, hốc mặt dưới sâu {core.fmt(recesses[-1])} mm: vấu nằm sát "
+                        "hốc có thể bị cắt mỏng, nên tăng chiều cao vấu.",
+                        f"Tabs are {core.fmt(tabs[2])} mm high and the bottom cut is {core.fmt(recesses[-1])} mm deep: "
+                        "tabs next to it may get thin, use higher tabs."))
+    notes.append(tr(f"{tabs[0]} vấu giữ, rộng {core.fmt(tabs[1])} mm, cao {core.fmt(tabs[2])} mm: cắt vấu bằng tay sau cùng.",
+                    f"{tabs[0]} holding tabs, {core.fmt(tabs[1])} mm wide, {core.fmt(tabs[2])} mm high: cut them by hand "
+                    "at the end.") if tabs[0] else
+                 tr("KHÔNG có vấu giữ: chi tiết rời hẳn ở lớp cuối, phải dán hoặc kẹp chặt.",
+                    "NO holding tabs: the part comes loose in the last layer, glue or clamp it."))
     notes.append(tr(f"Đường cắt rời tính cho dao {core.fmt(tool)} mm; đổi dao thì phải nhập lại JSON.",
                     f"The cut-out path is for a {core.fmt(tool)} mm tool; re-import if the tool changes."))
     w, h = base["length"] + 2 * tool, base["width"] + 2 * tool
@@ -370,16 +397,16 @@ def import_model(data, general, flip="X"):
     ys = [q[1] for q in area.polygon(outer)[1]]
     w, h = round(max(xs) - min(xs) + 4 * tool / 2, 4), round(max(ys) - min(ys) + 4 * tool / 2, 4)
     notes.append(tr(f"Phôi phải rộng hơn {core.fmt(w)} x {core.fmt(h)} mm (chưa kể chỗ kẹp), "
-                    f"dày {core.fmt(height)} mm, lót tấm hy sinh. Không có vấu giữ.",
+                    f"dày {core.fmt(height)} mm, lót tấm hy sinh.",
                     f"Stock must be larger than {core.fmt(w)} x {core.fmt(h)} mm (plus clamping), "
-                    f"{core.fmt(height)} mm thick, on a spoil board. No holding tabs."))
+                    f"{core.fmt(height)} mm thick, on a spoil board."))
     description = f"Design name: {data.get('name', '')}\nNote: JSON-of-CAD, Z0 = top of part\n"
     if warnings:
         description += f"WARNING: bottom face blocks are OFF. Flip the part about the {flip} axis for them.\n"
     return blocks, description, warnings + notes
 
 
-def load_model(path, general, flip="X"):
+def load_model(path, general, flip="X", tabs=(0, 3.0, 1.0)):
     with open(path, encoding="utf-8-sig") as f:
         data = json.load(f)
-    return import_model(data, general, flip)
+    return import_model(data, general, flip, tabs)

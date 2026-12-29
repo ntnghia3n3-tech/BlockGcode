@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## 0.10 - 2026-12-29
+
+- Vấu giữ: khối `Điểm` có thêm số vấu, bề rộng, chiều cao. Chọn sẵn khi nhập JSON CAD (mặc định 4 vấu, 3 x 1 mm).
+- Loại dao: phẳng, cầu, V, ren. Có thư viện dao, và báo lỗi khi dao không hợp với khối.
+- Khi hai khối liền nhau dùng dao khác nhau, G-code dừng máy (`M5`, `M0`) để thay dao và đặt lại Z0.
+- Các lựa chọn của JSON CAD chuyển xuống hàng thứ hai; đèn báo lỗi không còn bị khuất.
+
 ## 0.9 - 2026-12-29
 
 Sửa các lỗi của `Nhập JSON CAD`, tìm ra bằng mô phỏng cắt phôi ảo trên nhiều mô hình:

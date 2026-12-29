@@ -127,7 +127,8 @@ class Viewer(tk.Toplevel):
                                          command=self.draw)
                 button.pack(side="left")
                 tooltips.attach("view", "mode", button)
-            shape = {"tool": float(block["general"]["tool"]),
+            general = core.parse_params(core.GENERAL, block["general"])
+            shape = {"tool": general["tool"], "radius": core.cut_radius(general, float(block["params"]["dz"])),
                      "top": float(block["params"]["z0"]), "loops": None}
             self.paths.append((color, path, var, mode, shape))
             self.shown.append((i, block["name"], var))
@@ -174,7 +175,7 @@ class Viewer(tk.Toplevel):
         if shape["loops"] is None:
             self.configure(cursor="watch")
             self.update_idletasks()
-            shape["loops"] = outline.contours(path, shape["tool"] / 2)
+            shape["loops"] = outline.contours(path, shape["radius"])
             self.configure(cursor="")
         bottom = min(p[2] for cut, run in path if cut for p in run)
         low = max(bottom, z_min)

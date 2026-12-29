@@ -9,6 +9,7 @@ from tkinter import filedialog, ttk
 import cadjson
 import core
 import lang
+import toollib
 import tooltips
 import viewer
 from lang import tr
@@ -32,7 +33,16 @@ class App(tk.Tk):
             lang.load()
         except (OSError, ValueError) as e:
             problem = str(e)
+        self.cad_tabs = {"tabs": tk.StringVar(value="4"), "tabw": tk.StringVar(value="3"),
+                         "tabh": tk.StringVar(value="1")}
+        broken = None
+        try:
+            self.tools = toollib.load()
+        except (OSError, ValueError) as e:
+            self.tools, broken = [], str(e)
         self._build()
+        if broken:
+            self.error(tr("Không đọc được thư viện dao: ", "Cannot read the tool library: ") + broken)
         if problem:
             self.error(tr("Không đọc được cài đặt ngôn ngữ: ", "Cannot read language setting: ") + problem)
         self.after(500, self._blink)
@@ -46,17 +56,8 @@ class App(tk.Tk):
                               (tr("Lưu khối", "Save blocks"), self.save_blocks),
                               (tr("Nạp khối", "Load blocks"), lambda: self.load_blocks(False)),
                               (tr("Nối thêm khối", "Append blocks"), lambda: self.load_blocks(True)),
-                              (tr("Nhập JSON CAD", "Import CAD JSON"), self.import_cad),
                               (tr("Xem 3D", "3D view"), self.show_3d)]:
             ttk.Button(bar, text=text, command=command).pack(side="left", padx=2)
-        label = ttk.Label(bar, text=tr("Lật mặt dưới:", "Flip for bottom:"))
-        label.pack(side="left", padx=(8, 2))
-        axes = [tr("Quanh trục X", "About X"), tr("Quanh trục Y", "About Y")]
-        flip = ttk.Combobox(bar, values=axes, state="readonly", width=12)
-        flip.current("XY".index(self.flip))
-        flip.pack(side="left")
-        flip.bind("<<ComboboxSelected>>", lambda _: setattr(self, "flip", "XY"[flip.current()]))
-        tooltips.attach("app", "flip", label, flip)
         self.lamp = tk.Canvas(bar, width=18, height=18, highlightthickness=0)
         self.lamp.pack(side="right")
         choice = ttk.Combobox(bar, values=list(lang.LANGUAGES.values()), state="readonly", width=11)
@@ -66,16 +67,17 @@ class App(tk.Tk):
             list(lang.LANGUAGES)[choice.current()]))
         self.dot = self.lamp.create_oval(2, 2, 16, 16, fill="gray")
 
+        self._cad_bar()
+
         top = ttk.Frame(self, padding=4)
         top.pack(fill="both", expand=True)
         general = ttk.LabelFrame(top, text=tr("Thông số chung", "General"), padding=4)
         general.pack(side="left", fill="y")
+        self._library(general)
         self.general = self._form(general, core.GENERAL, "general")
         ttk.Label(general, foreground="gray", justify="left", text=tr(
-            "Tốc độ cắt: đồng 100, nhôm 300,\nnhựa 500\nBước Z: kim loại 0,05-0,15,\n"
-            "nhựa 0,1-0,3",
-            "Feed: copper 100, aluminium 300,\nplastic 500\nZ step: metal 0.05-0.15,\n"
-            "plastic 0.1-0.3")).grid(columnspan=2, sticky="w", pady=6)
+            "Tốc độ cắt: đồng 100, nhôm 300, nhựa 500\nBước Z: kim loại 0,05-0,15, nhựa 0,1-0,3",
+            "Feed: copper 100, aluminium 300, plastic 500\nZ step: metal 0.05-0.15, plastic 0.1-0.3")).grid(columnspan=2, sticky="w", pady=6)
 
         right = ttk.Frame(top)
         right.pack(side="left", fill="both", expand=True, padx=4)
@@ -115,6 +117,70 @@ class App(tk.Tk):
         for kind in KINDS:
             self._block_tab(kind)
 
+    def _cad_bar(self):
+        """Hàng thứ hai: nhập mô hình JSON CAD và các lựa chọn của nó."""
+        bar = ttk.Frame(self, padding=(4, 0))
+        bar.pack(fill="x")
+        ttk.Button(bar, text=tr("Nhập JSON CAD", "Import CAD JSON"), command=self.import_cad).pack(side="left", padx=2)
+        label = ttk.Label(bar, text=tr("Lật mặt dưới:", "Flip for bottom:"))
+        label.pack(side="left", padx=(8, 2))
+        axes = [tr("Quanh trục X", "About X"), tr("Quanh trục Y", "About Y")]
+        flip = ttk.Combobox(bar, values=axes, state="readonly", width=12)
+        flip.current("XY".index(self.flip))
+        flip.pack(side="left")
+        flip.bind("<<ComboboxSelected>>", lambda _: setattr(self, "flip", "XY"[flip.current()]))
+        tooltips.attach("app", "flip", label, flip)
+        for key, text in (("tabs", tr("Số vấu giữ:", "Holding tabs:")), ("tabw", tr("Rộng (mm):", "Width (mm):")),
+                          ("tabh", tr("Cao (mm):", "Height (mm):"))):
+            label = ttk.Label(bar, text=text)
+            label.pack(side="left", padx=(12, 2))
+            entry = ttk.Entry(bar, textvariable=self.cad_tabs[key], width=5)
+            entry.pack(side="left")
+            tooltips.attach("app", "tabs", label, entry)
+
+    # ------------------------------------------------------------ thu vien dao
+    def _library(self, parent):
+        row = ttk.Frame(parent)
+        row.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
+        self.library = ttk.Combobox(row, state="readonly", width=27)
+        self.library.pack(side="left")
+        self.library.bind("<<ComboboxSelected>>", self._pick_tool)
+        tooltips.attach("app", "library", self.library)
+        for text, command in (("+", self._save_tool), ("-", self._delete_tool)):
+            ttk.Button(row, text=text, command=command, width=2).pack(side="left", padx=1)
+        self._show_library()
+
+    def _show_library(self, select=None):
+        self.library["values"] = [core.tool_name(t) for t in self.tools]
+        if select is None:
+            self.library.set(tr("Chọn dao...", "Pick a tool..."))
+        else:
+            self.library.current(select)
+
+    def _pick_tool(self, _event):
+        for key, value in self.tools[self.library.current()].items():
+            self.general[key][1](core.fmt(value) if type(value) is float else value)
+
+    def _save_tool(self):
+        spec = [row for row in core.GENERAL if row[0] in toollib.KEYS]
+        tool = core.parse_params(spec, {k: self.general[k][0]() for k in toollib.KEYS})
+        core.check_tool(tool)
+        if tool not in self.tools:
+            toollib.save(self.tools + [tool])
+            self.tools.append(tool)
+            self.log(tr("Đã lưu dao: ", "Saved tool: ") + core.tool_name(tool))
+        self._show_library(self.tools.index(tool))
+
+    def _delete_tool(self):
+        i = self.library.current()
+        if i < 0:
+            raise ValueError(tr("Hãy chọn một dao trong thư viện", "Pick a tool in the library first"))
+        rest = self.tools[:i] + self.tools[i + 1:]
+        toollib.save(rest)
+        self.log(tr("Đã xoá dao: ", "Deleted tool: ") + core.tool_name(self.tools[i]))
+        self.tools = rest
+        self._show_library()
+
     def _text_tab(self, title):
         frame = ttk.Frame(self.output)
         text = tk.Text(frame, width=70, height=18, wrap="none")
@@ -140,7 +206,7 @@ class App(tk.Tk):
             caption = ttk.Label(parent, text=tr(*label))
             caption.grid(row=row, column=0, sticky="nw", padx=2)
             if key in ("points", "shape"):
-                box = tk.Text(parent, width=28, height=9)
+                box = tk.Text(parent, width=28, height=6)
                 box.grid(row=row, column=1, sticky="w")
                 box.insert("1.0", default)
                 tooltips.attach(group, key, caption, box)
@@ -287,6 +353,9 @@ class App(tk.Tk):
         block = {"type": kind, "name": self.names[kind].get(), "enabled": True,
                  "params": params, "general": general}
         core.build_program([block])      # thu sinh de bat loi hinh hoc
+        if kind == "thread" and general["ttype"] == "flat":
+            self.log(f"{block['name']}: " + tr("LƯU Ý: đang chọn dao phẳng, không tạo được ren nhọn. Hãy chọn Dao ren.",
+                                               "NOTE: a flat end mill cannot make a V thread. Choose Thread mill."))
         if "dz" in params:
             rest = params["dz"] % general["zstep"]
             rest = general["zstep"] if rest < 1e-6 else rest
@@ -322,12 +391,16 @@ class App(tk.Tk):
         self.tabs.select(KINDS.index(b["type"]))
         self.names[b["type"]].set(b["name"])
         defaults = {key: default for key, _, default in core.FIELDS[b["type"]]}
-        for forms, values in ((self.general, b["general"]),
+        common = {key: default for key, _, default in core.GENERAL}
+        for forms, values in ((self.general, {**common, **b["general"]}),
                               (self.forms[b["type"]], {**defaults, **b["params"]})):
             for key, (_, setter) in forms.items():
                 if key in values:
                     value = values[key]
                     setter(core.fmt(value) if type(value) is float else value)
+
+        shape = {k: {**common, **b["general"]}[k] for k in toollib.KEYS}     # tên dao theo khối đang chọn
+        self._show_library(self.tools.index(shape) if shape in self.tools else None)
 
     def add(self):
         self.blocks.append(self._form_block())
@@ -400,11 +473,14 @@ class App(tk.Tk):
     def import_cad(self):
         """Thay danh sách khối bằng các khối sinh từ mô hình JSON-of-CAD."""
         general = core.parse_params(core.GENERAL, {k: f[0]() for k, f in self.general.items()})
+        tabs = (core.to_number(self.cad_tabs["tabs"].get(), tr("Số vấu giữ", "Holding tabs"), int),
+                core.to_number(self.cad_tabs["tabw"].get(), tr("Rộng vấu", "Tab width")),
+                core.to_number(self.cad_tabs["tabh"].get(), tr("Cao vấu", "Tab height")))
         path = filedialog.askopenfilename(title=tr("Chọn mô hình JSON-of-CAD", "Select a JSON-of-CAD model"),
                                           filetypes=[("JSON", "*.json")])
         if not path:
             return
-        blocks, description, notes = cadjson.load_model(path, general, self.flip)
+        blocks, description, notes = cadjson.load_model(path, general, self.flip, tabs)
         core.build_program(copy.deepcopy(blocks))      # thử sinh: lỗi thì giữ nguyên danh sách cũ
         self.blocks = blocks
         self.gcode = ""

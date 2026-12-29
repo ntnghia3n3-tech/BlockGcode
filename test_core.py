@@ -244,3 +244,61 @@ for s in floor_of(b[1]):
 # lo cat qua bien khi co add: khong duoc sinh them bac xuyen thung gia
 assert [b["type"] for b in names([boss, cyl(9, 20, 28, h=30)])] == ["area", "points"]
 print("OK loi tu mo phong")
+
+# Vau giu: ngoai vau cat dung het chieu sau, tren vau dao khong thap hon dinh vau, du so vau va be rong
+from core import FIELDS
+def pts_block(points, g=None, **p):
+    base = {k: d for k, _, d in FIELDS["points"]}
+    return {"type": "points", "name": "p", "enabled": True, "general": dict(G, **(g or {})), "params": dict(base, points=points, **p)}
+ring = "1: 20, 0, 1, 20\n2: -20, 0, 1, 20\n3: 20, 0, 0, 0\n"
+square = "1: 0, 0, 0, 0\n2: 0, 30, 0, 0\n3: 40, 30, 0, 0\n4: 40, 0, 0, 0\n5: 0, 0, 0, 0\n"
+big = "1: 20, 0, 1, -20\n2: 0, 20, 1, 20\n3: 20, 0, 0, 0\n"
+for shape in (ring, square, big):
+    plain = [p for c, run in toolpath(pts_block(shape, dz=3)) if c for p in run]
+    for inv in (False, True):
+        b = pts_block(shape, {"zstep": 0.5}, dz=3, tabs=4, tabw=3, tabh=1, invert=inv)
+        core.build_program([b])
+        raised = 0.0
+        for c, run in toolpath(b):
+            for p0, p1 in zip(run, run[1:]) if c else []:
+                near = min(geo2d.distance({"a": u[:2], "b": v[:2], "c": None}, p1[:2]) for u, v in zip(plain, plain[1:]) if u[:2] != v[:2])
+                assert near < 0.05, (p1, near)              # van di dung duong cu
+                if p0[2] == p1[2] == -2 and math.dist(p0, p1) > 0:
+                    raised += math.dist(p0, p1)
+        # lop -2 chay ca vong + 2 lop duoi moi lop 4 vau dai 7
+        loop = {ring: 2 * math.pi * 20, square: 140, big: 2 * math.pi * 20}[shape]
+        assert abs(raised - loop - 2 * 4 * 7) < 0.6, (raised, loop)
+for bad in (dict(tabs=40), dict(tabs=2, tabh=3), dict(tabs=2, tabw=0), dict(tabs=-1)):
+    try:
+        core.build_program([pts_block(square, **dict(dict(dz=3, tabw=3, tabh=1), **bad))])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError(bad)
+assert core.build_program([pts_block(square, dz=3)]) == core.build_program([pts_block(square, dz=3, tabw=9)])
+print("OK vau giu")
+
+# Dao: chi dung dung khoi, dung may khi doi dao
+def bl(kind, g, **p):
+    return {"type": kind, "name": kind, "enabled": True, "general": dict(G, **g), "params": dict({k: d for k, _, d in FIELDS[kind]}, **p)}
+TH = dict(ttype="thread", tool=6.0, tneck=4.0)
+hole = bl("tube", {}, rmax=4.25, dz=10)
+thr = bl("thread", TH, minor=8.5, major=10, pitch=1.5, dz=8, female=True)
+code = core.build_program([hole, bl("tube", {}, x0=30), thr]).split("\n")
+assert code.count("M0") == 1 and code[code.index("M0") + 1].startswith(";Block: thread")
+i = code.index("M0")
+assert "M5" in code[i - 4:i] and [l for l in code[i:] if l.startswith("G0")][0].startswith("G0 Z")
+assert "M0" not in core.build_program([hole, hole]).split("\n")
+for bad in (bl("box", TH), bl("points", TH), bl("box", dict(ttype="vbit", tool=6.0)), bl("thread", dict(ttype="ball")),
+            bl("points", dict(ttype="vbit", tool=6.0, tangle=90.0), dz=3.5),            # sau qua phan con
+            bl("thread", dict(TH, tneck=5.0), minor=8.5, major=10, pitch=1.5),           # co dao ca
+            bl("thread", dict(TH, tneck=0.0), minor=8.5, major=11, pitch=1.0)):          # rang rong hon buoc
+    try:
+        core.build_program([bad])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError(bad)
+core.build_program([bl("points", dict(ttype="vbit", tool=6.0, tangle=90.0), dz=2.9)])
+assert abs(core.cut_radius(dict(G, ttype="vbit", tool=6.0, tangle=90.0, tneck=0.2), 1) - 1.1) < 1e-9
+print("OK dao")

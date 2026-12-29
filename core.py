@@ -13,12 +13,15 @@ import area
 import geo2d
 from lang import tr
 
-VERSION = "0.9"      # doi so nay thi ghi them vao CHANGELOG.md
+VERSION = "0.10"      # doi so nay thi ghi them vao CHANGELOG.md
 EPS = 1e-6
 
 # ---------------------------------------------------------------- 1. Tham so
 GENERAL = [  # (khoa, (nhan Viet, nhan Anh), mac dinh)
+    ("ttype", ("Loại dao", "Tool type"), "flat"),
     ("tool", ("Đường kính dao (mm)", "Tool diameter (mm)"), 4.0),
+    ("tangle", ("Góc dao V / răng ren (độ)", "V / thread angle (deg)"), 60.0),
+    ("tneck", ("ĐK mũi V / cổ dao ren (mm)", "V tip / thread neck dia. (mm)"), 0.0),
     ("feed", ("Tốc độ cắt (mm/phút)", "Feed rate (mm/min)"), 250.0),
     ("zspeed", ("Tốc độ hạ Z (mm/phút)", "Z speed (mm/min)"), 60.0),
     ("spindle", ("Trục chính (vòng/phút)", "Spindle (rpm)"), 5000.0),
@@ -44,6 +47,9 @@ FIELDS = {
     "tube": [_X0, _Y0, _Z0, ("rmin", ("Rmin (mm)",) * 2, 0.0), ("rmax", ("Rmax (mm)",) * 2, 6.0),
              ("dz", _DZ, 1.0), ("entry", ("Cách xuống sâu", "Depth entry"), "plunge"), *_MOTION],
     "points": [_Z0, ("dz", _DZ, 0.1), ("invert", ("Đảo chiều mỗi lớp", "Reverse each layer"), False),
+               ("tabs", ("Số vấu giữ", "Holding tabs"), 0),
+               ("tabw", ("Rộng vấu (mm)", "Tab width (mm)"), 3.0),
+               ("tabh", ("Cao vấu (mm)", "Tab height (mm)"), 1.0),
                ("points", ("N: X, Y, T, R",) * 2, "1: 2, 5.5\n2: 4, 3\n")],
     "area": [_Z0, ("dz", _DZ, 0.1), ("shape", ("Dữ liệu vùng", "Area data"), "")],
     "file": [("path", ("File .cur", ".cur file"), ""), _Z0, ("dz", _DZ, 1.0)],
@@ -103,6 +109,63 @@ def check_general(g):
     require(0 <= g["overlap"] < 100, tr("Chồng đường phải từ 0 đến dưới 100 %", "Overlap must be from 0 to below 100 %"))
     require(g["repeat"] >= 1, tr("Số lần lặp phải >= 1", "Repeat must be >= 1"))
     require(g["wait"] >= 0, tr("Thời gian chờ nguội không được âm", "Cooling wait must not be negative"))
+
+
+def check_tool(g, kind=None, p=None):
+    """Kiểm hình học dao, và dao có hợp với loại khối không."""
+    shape, d, angle, neck = g["ttype"], g["tool"], g["tangle"], g["tneck"]
+    require(shape in TOOLS, tr("Loại dao không hợp lệ", "Invalid tool type"))
+    require(d > 0, tr("Đường kính dao phải > 0", "Tool diameter must be > 0"))
+    if shape in ("vbit", "thread"):
+        require(0 < angle < 180, tr("Góc dao phải từ 0 đến 180 độ", "Tool angle must be between 0 and 180 deg"))
+        require(0 <= neck < d, tr("Đường kính mũi hoặc cổ dao phải nhỏ hơn đường kính dao",
+                                  "Tip or neck diameter must be smaller than the tool diameter"))
+    if kind is None:
+        return
+    slope = math.tan(math.radians(angle / 2))
+    if shape == "vbit":
+        require(kind in ("points", "file"), tr("Dao V chỉ dùng cho khối Điểm và Từ file (khắc rãnh)",
+                                               "A V-bit works only with Points and From file (engraving)"))
+        require(p["dz"] <= (d - neck) / 2 / slope + EPS,
+                tr(f"Dao V chỉ cắt sâu được {fmt((d - neck) / 2 / slope)} mm",
+                   f"This V-bit can only cut {fmt((d - neck) / 2 / slope)} mm deep"))
+    if shape == "ball":
+        require(kind != "thread", tr("Dao cầu không cắt ren được", "A ball nose tool cannot cut a thread"))
+    if shape == "thread":
+        require(kind == "thread", tr("Dao ren chỉ dùng cho khối Ren", "A thread mill works only with Thread blocks"))
+        depth = (p["major"] - p["minor"]) / 2 + p["comp"]
+        require(neck == 0 or depth <= (d - neck) / 2 + EPS,
+                tr(f"Cổ dao ren sẽ cạ vào phôi: ren sâu {fmt(depth)} mm, răng chỉ nhô {fmt((d - neck) / 2)} mm",
+                   f"The neck would rub: thread depth {fmt(depth)} mm, tooth reach {fmt((d - neck) / 2)} mm"))
+        require(2 * depth * slope <= p["pitch"] + EPS,
+                tr(f"Rãnh ren rộng {fmt(2 * depth * slope)} mm, lớn hơn bước ren: giảm độ sâu hoặc góc dao",
+                   f"Thread groove is {fmt(2 * depth * slope)} mm wide, more than the pitch: reduce depth or angle"))
+
+
+def cut_radius(g, dz):
+    """Nửa bề rộng vết cắt ở mặt trên khi dao sâu dz."""
+    r = g["tool"] / 2
+    if g["ttype"] == "ball" and dz < r:
+        return math.sqrt(r * r - (r - dz) ** 2)
+    if g["ttype"] == "vbit":
+        return min(r, g["tneck"] / 2 + dz * math.tan(math.radians(g["tangle"] / 2)))
+    return r
+
+
+def tool_name(g):
+    text = f"{tr(*TOOLS[g['ttype']])} D{fmt(g['tool'])}"
+    if g["ttype"] == "vbit":
+        text += tr(f", {fmt(g['tangle'])} độ, mũi {fmt(g['tneck'])}", f", {fmt(g['tangle'])} deg, tip {fmt(g['tneck'])}")
+    if g["ttype"] == "thread":
+        text += tr(f", {fmt(g['tangle'])} độ, cổ {fmt(g['tneck'])}", f", {fmt(g['tangle'])} deg, neck {fmt(g['tneck'])}")
+    return text
+
+
+def tool_code(g):
+    """Tên dao ghi trong G-code: không đổi theo ngôn ngữ giao diện."""
+    extra = {"vbit": f" {fmt(g['tangle'])}deg tip {fmt(g['tneck'])}",
+             "thread": f" {fmt(g['tangle'])}deg neck {fmt(g['tneck'])}"}.get(g["ttype"], "")
+    return f"{TOOLS[g['ttype']][1]} D{fmt(g['tool'])}{extra}"
 
 
 def z_levels(z0, dz, step):
@@ -236,11 +299,13 @@ class Writer:
 
 
 # ---------------------------------------------------------------- 3. Cac khoi
+TOOLS = {"flat": ("Dao phẳng", "Flat end mill"), "ball": ("Dao cầu", "Ball nose"),
+         "vbit": ("Dao V", "V-bit"), "thread": ("Dao ren", "Thread mill")}
 ENTRIES = {"plunge": ("Nhấn thẳng", "Straight plunge"), "helix": ("Xoắn ốc", "Helix")}
 
 
 MOTIONS = {"straight": ("Thường", "Normal"), "troch": ("Trochoidal", "Trochoidal")}
-CHOICES = {"entry": ENTRIES, "motion": MOTIONS}
+CHOICES = {"entry": ENTRIES, "motion": MOTIONS, "ttype": TOOLS}
 
 
 def trochoid_settings(p, t, room):
@@ -435,24 +500,96 @@ def parse_points(text):
     return points
 
 
-def follow(w, g, segments, z0, dz, invert):
-    """Di theo chuoi doan (x0,y0,x1,y1,T,R) o tung muc Z (dung chung Points va File)."""
+def place_tabs(segments, count, length):
+    """Khoảng [đầu, cuối] của các vấu theo chiều dài đường. Rải đều, ưu tiên nằm gọn trên đoạn thẳng."""
+    marks, at = [], 0.0
+    for s in segments:
+        size = segment_size(s)[0]
+        marks.append((at, at + size, s[4] == 0))
+        at += size
+    require(count * (length + 1) < at, tr("Đường quá ngắn cho số vấu giữ này, hãy giảm số vấu hoặc bề rộng",
+                                          "Path too short for these holding tabs, use fewer or narrower tabs"))
+    pitch, spans = at / count, []
+    slack = (pitch - length - 1) / 2                      # xê dịch tối đa để hai vấu không chạm nhau
+    for i in range(count):
+        ideal, best = (i + 0.5) * pitch, None
+        for a, b, straight in marks:
+            if straight and b - a >= length:
+                c = min(max(ideal, a + length / 2), b - length / 2)
+                if abs(c - ideal) <= slack and (best is None or abs(c - ideal) < abs(best - ideal)):
+                    best = c
+        c = ideal if best is None else best
+        spans.append((c - length / 2, c + length / 2))
+    return spans
+
+
+def segment_size(s):
+    """(chiều dài, tâm, góc đầu, góc quét có dấu) của một đoạn; đoạn thẳng thì tâm = None."""
+    x0, y0, x1, y1, kind, r = s
+    if kind == 0:
+        return math.dist((x0, y0), (x1, y1)), None, 0.0, 0.0
+    c = arc_center(x0, y0, x1, y1, r, kind == 1)
+    a0, a1 = math.atan2(y0 - c[1], x0 - c[0]), math.atan2(y1 - c[1], x1 - c[0])
+    sweep = -((a0 - a1) % (2 * math.pi)) if kind == 1 else (a1 - a0) % (2 * math.pi)
+    return abs(sweep) * abs(r), c, a0, sweep
+
+
+def split_tabs(segments, spans):
+    """Cắt đường tại mép vấu; trả về [(đoạn, có nằm trên vấu?)]."""
+    out, at = [], 0.0
+    for s in segments:
+        size, c, a0, sweep = segment_size(s)
+        cuts = [0.0] + sorted(v - at for span in spans for v in span if 0.01 < v - at < size - 0.01) + [size]
+        here = s[:2]
+        for u, v in zip(cuts, cuts[1:]):
+            if v == size:
+                there = s[2:4]
+            elif c is None:
+                there = (s[0] + (s[2] - s[0]) * v / size, s[1] + (s[3] - s[1]) * v / size)
+            else:
+                a = a0 + sweep * v / size
+                there = (c[0] + abs(s[5]) * math.cos(a), c[1] + abs(s[5]) * math.sin(a))
+            big = c is not None and abs(sweep) * (v - u) / size > math.pi
+            r = s[5] if len(cuts) == 2 else (-abs(s[5]) if big else abs(s[5]))
+            middle = at + (u + v) / 2
+            out.append(((*here, *there, s[4], r), any(a <= middle <= b for a, b in spans)))
+            here = there
+        at += size
+    return out
+
+
+def follow(w, g, segments, z0, dz, invert, tabs=(0, 0.0, 0.0)):
+    """Di theo chuoi doan (x0,y0,x1,y1,T,R) o tung muc Z (dung chung Points va File).
+
+    tabs = (số vấu, bề rộng, chiều cao): dưới mức đỉnh vấu, dao nhấc lên đỉnh vấu khi đi qua vấu.
+    """
+    count, width, height = tabs
+    plan = [(s, False) for s in segments]
+    if count:
+        require(count > 0 and width > 0 and 0 < height < dz,
+                tr("Vấu giữ: số vấu, bề rộng phải > 0, chiều cao phải nhỏ hơn DZ",
+                   "Holding tabs: count and width must be > 0, height must be less than DZ"))
+        plan = split_tabs(segments, place_tabs(segments, count, width + g["tool"]))
+    top = z0 - dz + height
     feed, zs, safe = g["feed"], g["zspeed"], g["zsafe"]
     start, end = segments[0][:2], segments[-1][2:4]
-    back = [(s[2], s[3], s[0], s[1], -s[4], s[5]) for s in reversed(segments)]
+    back = [((s[2], s[3], s[0], s[1], -s[4], s[5]), tab) for s, tab in reversed(plan)]
 
     w.rapid(z=safe)
     w.rapid(x=start[0], y=start[1])
     previous, forward = z0, True
     for z in z_levels(z0, dz, g["zstep"]):
-        path = segments if forward else back
-        if math.dist((w.pos[0], w.pos[1]), path[0][:2]) > EPS:  # duong ho: nhac dao, ve dau
+        path = plan if forward else back
+        if math.dist((w.pos[0], w.pos[1]), path[0][0][:2]) > EPS:  # duong ho: nhac dao, ve dau
             w.rapid(z=safe)
-            w.rapid(x=path[0][0], y=path[0][1])
+            w.rapid(x=path[0][0][0], y=path[0][0][1])
         if w.pos[2] > previous + EPS:
             w.rapid(z=min(previous + 0.5, safe))
         w.line(zs, z=z, exact=True)
-        for _, _, x, y, kind, r in path:
+        for (_, _, x, y, kind, r), tab in path:
+            level = max(z, top) if tab else z
+            if abs(w.pos[2] - level) > EPS:                # lên hoặc xuống thẳng ở mép vấu
+                w.line(zs if level < w.pos[2] else feed, z=level, exact=True)
             if kind == 0:
                 w.line(feed, x=x, y=y)
             else:
@@ -468,7 +605,7 @@ def gen_points(w, p, g, ox, oy):
     pts = parse_points(p["points"])
     segments = [(a[0] + ox, a[1] + oy, b[0] + ox, b[1] + oy, a[2], a[3])
                 for a, b in zip(pts, pts[1:])]
-    follow(w, g, segments, p["z0"], p["dz"], p["invert"])
+    follow(w, g, segments, p["z0"], p["dz"], p["invert"], (p["tabs"], p["tabw"], p["tabh"]))
 
 
 def gen_area(w, p, g, ox, oy):
@@ -586,14 +723,24 @@ def build_program(blocks, description="", writer=None):
     active = [b for b in blocks if b.get("enabled", True)]
     require(bool(active), tr("Chưa có khối nào được chọn", "No block is selected"))
     w = writer or Writer()
-    last_safe = None
+    last_safe, last_tool, tools = None, None, []
     for b in active:
         try:
             g = parse_params(GENERAL, b["general"])
             p = parse_params(FIELDS[b["type"]], b["params"])
             check_general(g)
+            check_tool(g, b["type"], p)
             require(g["zsafe"] > p["z0"], tr("Z an toàn phải cao hơn Z0", "Safe Z must be above Z0"))
-            w.raw(ascii_comment(f"Block: {b['name']} - tool {fmt(g['tool'])} mm"))
+            tool = tool_code(g)
+            if last_tool is not None and tool != last_tool:    # dừng máy để thay dao và đặt lại Z0
+                w.raw("M5")
+                w.raw(f";THAY DAO / CHANGE TOOL: {tool}")
+                w.raw(";Dat lai Z0, bam Cycle Start / Set Z0 again, press Cycle Start")
+                w.raw("M0")
+            last_tool = tool
+            if tool not in tools:
+                tools.append(tool)
+            w.raw(ascii_comment(f"Block: {b['name']} - {tool}"))
             w.raw("G21 G90 G17 G54 G40 G49 G80 G94 G64")
             if last_safe is not None and g["zsafe"] > last_safe:
                 w.rapid(z=g["zsafe"])
@@ -608,6 +755,7 @@ def build_program(blocks, description="", writer=None):
     w.raw("M5")
     w.raw("M30")
     head = [ascii_comment(row) for row in description.strip().splitlines()]
+    head.append(";Tools: " + " | ".join(tools))
     head.append(";Center tool range:")
     for i, axis in enumerate("XYZ"):
         head.append(f";{axis} [mm]: {fmt(w.low[i])} / {fmt(w.high[i])}")

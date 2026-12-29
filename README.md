@@ -55,8 +55,25 @@ Trochoidal tốn thời gian và dòng lệnh hơn nhiều. Nó có lợi chủ 
 - **Hốc hở ra cạnh** thành khối `Vùng` tên `Bậc hở`, dao chạy ra ngoài cạnh để không sót góc.
 - **Có `add`, hoặc hạ cả mặt trên:** mỗi bậc cao thấp thành một khối `Vùng` (`Phay hạ 1, 2, ...`), lỗ cũng nằm trong các khối này. `Z0` là đỉnh phần cao nhất, phôi dày bằng cả phần lồi.
 - **Mặt dưới:** khối `Mặt dưới` được tạo sẵn nhưng **tắt**. Cắt xong mặt trên, lật chi tiết theo trục đã chọn ở ô `Lật mặt dưới` (quanh X: đổi trước ra sau; quanh Y: đổi trái sang phải), giữ tâm X, Y, đặt lại Z0 ở mặt đang hướng lên, rồi chỉ bật các khối đó. Chọn trục **trước** khi nhập; đổi trục thì nhập lại JSON.
-- Phôi phải lớn hơn chi tiết ít nhất một đường kính dao mỗi phía, chưa kể chỗ kẹp. Chưa có vấu giữ.
+- Phôi phải lớn hơn chi tiết ít nhất một đường kính dao mỗi phía, chưa kể chỗ kẹp.
 - Chưa làm được: hốc kín, phần treo, phần lồi ở mặt dưới, chỗ lõm trên biên hẹp hơn dao. Khi đó không tạo khối nào.
+
+## Vấu giữ
+
+Khối `Điểm` có ba ô: `Số vấu giữ` (0 = không có), `Rộng vấu`, `Cao vấu` (tính từ đáy đường cắt lên). Khi đi qua vấu, dao nhấc lên đỉnh vấu rồi hạ xuống tiếp. Vấu được rải đều và ưu tiên nằm trên đoạn thẳng. Khi nhập JSON CAD, chọn sẵn ở hàng nút thứ hai.
+
+## Loại dao
+
+| Loại | Dùng cho khối | Ghi chú |
+|---|---|---|
+| Phẳng | tất cả | với khối Ren chỉ để tương thích file cũ, không tạo được ren nhọn |
+| Cầu | tất cả trừ Ren | đáy có gờ; khi nhập JSON CAD, chỗ xuyên cắt sâu thêm một bán kính |
+| V | Điểm, Từ file | khắc rãnh; độ sâu không quá phần côn |
+| Ren | Ren | nhập góc răng và đường kính cổ để kiểm tra cổ có cạ phôi không |
+
+Thư viện dao nằm đầu mục `Thông số chung`: chọn để điền, `+` để lưu, `-` để xoá. Lưu ở `~/.blockgcode_tools.json`. Dao mẫu chỉ là ví dụ.
+
+Mỗi khối nhớ dao riêng. Khi khối sau dùng dao khác, chương trình tắt trục chính và dừng ở `M0`: thay dao, đặt lại Z0, rồi bấm Cycle Start.
 
 ## Xem đường cắt 3D
 
@@ -116,6 +133,7 @@ Lưu ý: hình dạng rãnh ren phụ thuộc hình dạng mũi dao. `Đường 
 | `run.bat` | Chạy chương trình trên Windows |
 | `cadjson.py` | Đọc JSON-of-CAD, tạo khối |
 | `area.py` | Đường dao dọn vùng của khối `Vùng` |
+| `toollib.py` | Thư viện dao |
 | `geo2d.py` | Đường biên và đường dao cắt biên |
 | `lang.py` | Hai ngôn ngữ Việt / Anh |
 | `tooltips.py` | Chú giải tham số |
