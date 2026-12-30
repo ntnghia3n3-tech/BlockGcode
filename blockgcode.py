@@ -9,6 +9,7 @@ from tkinter import filedialog, ttk
 import cadjson
 import core
 import lang
+import scrollframe
 import toollib
 import tooltips
 import viewer
@@ -41,6 +42,13 @@ class App(tk.Tk):
         except (OSError, ValueError) as e:
             self.tools, broken = [], str(e)
         self._build()
+        self.update_idletasks()             # cửa sổ không bao giờ cao hoặc rộng hơn màn hình
+        room_w, room_h = scrollframe.usable_screen(self)
+        width, height = self.page.winfo_reqwidth() + 12, min(self.page.winfo_reqheight(), room_h)
+        if height < self.page.winfo_reqheight():
+            width += self.page.master.master.bar_y.winfo_reqwidth()      # chỗ cho thanh cuộn đứng
+        width = min(width, room_w)
+        self.geometry(f"{width}x{height}+{(room_w - width) // 2}+5")
         if broken:
             self.error(tr("Không đọc được thư viện dao: ", "Cannot read the tool library: ") + broken)
         if problem:
@@ -49,7 +57,10 @@ class App(tk.Tk):
 
     # ------------------------------------------------------------ bo cuc
     def _build(self):
-        bar = ttk.Frame(self, padding=4)
+        frame = scrollframe.ScrollFrame(self)
+        frame.pack(fill="both", expand=True)
+        self.page = frame.body
+        bar = ttk.Frame(self.page, padding=4)
         bar.pack(fill="x")
         for text, command in [(tr("Tạo G-code", "Generate G-code"), self.make_gcode),
                               (tr("Lưu G-code", "Save G-code"), self.save_gcode),
@@ -69,15 +80,20 @@ class App(tk.Tk):
 
         self._cad_bar()
 
-        top = ttk.Frame(self, padding=4)
+        top = ttk.Frame(self.page, padding=4)
         top.pack(fill="both", expand=True)
         general = ttk.LabelFrame(top, text=tr("Thông số chung", "General"), padding=4)
         general.pack(side="left", fill="y")
         self._library(general)
-        self.general = self._form(general, core.GENERAL, "general")
+        self.general, half = {}, (len(core.GENERAL) + 1) // 2      # hai cột cho cửa sổ thấp lại
+        for column, spec in enumerate((core.GENERAL[:half], core.GENERAL[half:])):
+            part = ttk.Frame(general)
+            part.grid(row=1, column=column, sticky="n", padx=(0, 8))
+            self.general.update(self._form(part, spec, "general"))
         ttk.Label(general, foreground="gray", justify="left", text=tr(
             "Tốc độ cắt: đồng 100, nhôm 300, nhựa 500\nBước Z: kim loại 0,05-0,15, nhựa 0,1-0,3",
-            "Feed: copper 100, aluminium 300, plastic 500\nZ step: metal 0.05-0.15, plastic 0.1-0.3")).grid(columnspan=2, sticky="w", pady=6)
+            "Feed: copper 100, aluminium 300, plastic 500\nZ step: metal 0.05-0.15, plastic 0.1-0.3")).grid(
+                row=0, column=1, sticky="w")
 
         right = ttk.Frame(top)
         right.pack(side="left", fill="both", expand=True, padx=4)
@@ -91,7 +107,7 @@ class App(tk.Tk):
         self.log_view.configure(wrap="word")      # dong luu y dai phai doc duoc het
         self.output.bind("<<NotebookTabChanged>>", self._tab_changed)
 
-        lower = ttk.Frame(self, padding=4)
+        lower = ttk.Frame(self.page, padding=4)
         lower.pack(fill="both")
         train = ttk.LabelFrame(lower, text=tr("Danh sách khối", "Block Train"), padding=4)
         train.pack(side="left", fill="y")
@@ -119,7 +135,7 @@ class App(tk.Tk):
 
     def _cad_bar(self):
         """Hàng thứ hai: nhập mô hình JSON CAD và các lựa chọn của nó."""
-        bar = ttk.Frame(self, padding=(4, 0))
+        bar = ttk.Frame(self.page, padding=(4, 0))
         bar.pack(fill="x")
         ttk.Button(bar, text=tr("Nhập JSON CAD", "Import CAD JSON"), command=self.import_cad).pack(side="left", padx=2)
         label = ttk.Label(bar, text=tr("Lật mặt dưới:", "Flip for bottom:"))
@@ -141,7 +157,7 @@ class App(tk.Tk):
     # ------------------------------------------------------------ thu vien dao
     def _library(self, parent):
         row = ttk.Frame(parent)
-        row.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
+        row.grid(row=0, column=0, sticky="w", pady=(0, 4))
         self.library = ttk.Combobox(row, state="readonly", width=27)
         self.library.pack(side="left")
         self.library.bind("<<ComboboxSelected>>", self._pick_tool)
@@ -183,7 +199,7 @@ class App(tk.Tk):
 
     def _text_tab(self, title):
         frame = ttk.Frame(self.output)
-        text = tk.Text(frame, width=70, height=18, wrap="none")
+        text = tk.Text(frame, width=44, height=10, wrap="none")
         scroll = ttk.Scrollbar(frame, command=text.yview)
         text.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")

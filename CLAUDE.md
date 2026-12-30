@@ -29,6 +29,7 @@ Python 3.8+, chỉ thư viện chuẩn (Tkinter). `tools/draw_thread.py` cần P
 | `lang.py` | `tr(vi, en)`, `current`, `load/save` (`~/.blockgcode.json`) |
 | `tooltips.py` | Bảng `TEXT` chú giải (khoá `nhóm.tham_số` hoặc `tham_số`). Thêm tham số thì phải thêm chú giải, nếu không GUI báo lỗi khi mở |
 | `outline.py` | `contours` (lưới khoảng cách + marching squares, ô lưới bán kính/12), `wireframe` |
+| `scrollframe.py` | `ScrollFrame` (nội dung vào `.body`), `usable_screen`. Cửa sổ chính phải thấp hơn ~700 px; thêm ô mới thì kiểm lại |
 | `viewer.py` | `Viewer`: xem 3D; `rotate`, `clip_below` là hàm thuần |
 | `test_core.py` | Kiểm tra phần lõi: `python test_core.py` (in `OK`, `OK ve`, `OK bien`, `OK ngon ngu`) |
 | `assets/` | Hình minh hoạ trong các tab, cao đúng 230 px (cao hơn sẽ bị thu nhỏ theo hệ số nguyên) |

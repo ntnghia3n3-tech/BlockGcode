@@ -142,6 +142,7 @@ Lưu ý: hình dạng rãnh ren phụ thuộc hình dạng mũi dao. `Đường 
 | `lang.py` | Hai ngôn ngữ Việt / Anh |
 | `tooltips.py` | Chú giải tham số |
 | `outline.py` | Tính biên vùng cắt |
+| `scrollframe.py` | Khung có thanh cuộn |
 | `viewer.py` | Cửa sổ xem đường tâm dao 3D |
 | `test_core.py` | Kiểm tra nhanh: `python test_core.py` |
 | `assets/` | Hình minh hoạ |

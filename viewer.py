@@ -5,6 +5,7 @@ from tkinter import ttk
 
 import core
 import outline
+import scrollframe
 import tooltips
 from lang import tr
 
@@ -52,7 +53,8 @@ class Viewer(tk.Toplevel):
         super().__init__(app)
         self.app = app
         self.title(tr("Xem 3D", "3D view"))
-        self.geometry("1000x700")
+        room_w, room_h = scrollframe.usable_screen(self)
+        self.geometry(f"{min(1000, room_w)}x{min(700, room_h)}")
         self.azimuth, self.elevation = VIEWS[-1][1]
         self.scale, self.offset, self.drag = 10.0, [0.0, 0.0], None
         self.paths, self.shown = [], []
@@ -60,8 +62,10 @@ class Viewer(tk.Toplevel):
         self.zscale = tk.DoubleVar(value=1.0)
         self.zmin = tk.DoubleVar(value=0.0)
 
-        side = ttk.Frame(self, padding=6)
-        side.pack(side="left", fill="y")
+        self.side = scrollframe.ScrollFrame(self, sideways=False)
+        self.side.pack(side="left", fill="y")
+        side = self.side.body
+        side.configure(padding=6)
         ttk.Button(side, text=tr("Vẽ lại", "Redraw"), command=self.reload).pack(fill="x")
         for name, angles in VIEWS:
             ttk.Button(side, text=tr(*name), command=lambda a=angles: self.set_view(*a)).pack(fill="x")
@@ -98,6 +102,8 @@ class Viewer(tk.Toplevel):
         c.bind("<Button-4>", lambda e: self.zoom(e, 1.2))
         c.bind("<Button-5>", lambda e: self.zoom(e, 1 / 1.2))
         self.reload()
+        self.update_idletasks()
+        self.side.canvas.configure(width=side.winfo_reqwidth() + self.side.bar_y.winfo_reqwidth())
         self.after(100, self.fit)
 
     # ------------------------------------------------------------ du lieu
