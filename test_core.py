@@ -336,3 +336,15 @@ for x in range(-19, 20, 2):
         if math.hypot(x, y) > 8.1:
             assert min(geo2d.distance({"a": p[:2], "b": q[:2], "c": None}, (x, y)) for p, q in low) < 2.01, (x, y)
 print("OK vi du khoi Vung")
+
+# Hai bac Vung noi tiep phai cung dao
+one = b
+two = dict(b, params=dict(b["params"], z0=-1.0))
+core.build_program([one, two])
+try:
+    core.build_program([one, dict(two, general=dict(two["general"], tool=3.0))])
+except ValueError:
+    pass
+else:
+    raise AssertionError("hai dao")
+print("OK Vung cung dao")

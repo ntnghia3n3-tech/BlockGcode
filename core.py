@@ -13,7 +13,7 @@ import area
 import geo2d
 from lang import tr
 
-VERSION = "0.13"      # doi so nay thi ghi them vao CHANGELOG.md
+VERSION = "0.14"      # doi so nay thi ghi them vao CHANGELOG.md
 EPS = 1e-6
 
 # ---------------------------------------------------------------- 1. Tham so
@@ -735,13 +735,21 @@ def build_program(blocks, description="", writer=None):
     active = [b for b in blocks if b.get("enabled", True)]
     require(bool(active), tr("Chưa có khối nào được chọn", "No block is selected"))
     w = writer or Writer()
-    last_safe, last_tool, tools = None, None, []
+    last_safe, last_tool, tools, floors = None, None, [], []
     for b in active:
         try:
             g = parse_params(GENERAL, b["general"])
             p = parse_params(FIELDS[b["type"]], b["params"])
             check_general(g)
             check_tool(g, b["type"], p)
+            if b["type"] == "area":              # bậc sau hạ nhanh xuống đáy bậc trước: phải cùng cỡ dao
+                shape = (g["ttype"], g["tool"])
+                require(not any(abs(z - p["z0"]) < 1e-3 and other != shape for z, other in floors),
+                        tr("các khối Vùng nối tiếp nhau theo độ sâu phải dùng cùng một dao, nếu không dao có thể "
+                           "đâm vào chỗ bậc trước chưa phay",
+                           "Area blocks that follow each other in depth must use the same tool, or it may hit "
+                           "stock the level above did not remove"))
+                floors.append((p["z0"] - p["dz"], shape))
             require(g["zsafe"] > p["z0"], tr("Z an toàn phải cao hơn Z0", "Safe Z must be above Z0"))
             tool = tool_code(g)
             if last_tool is not None and tool != last_tool:    # dừng máy để thay dao và đặt lại Z0

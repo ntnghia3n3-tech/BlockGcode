@@ -68,7 +68,7 @@ Khối `Hộp` và `Ống` chỉ phay được hình chữ nhật và hình trò
 
 - `Z0`: mặt bắt đầu cắt của khối. Mọi thứ phía trên mức này phải được cắt trước.
 - `Chiều sâu DZ`: cắt sâu thêm bao nhiêu kể từ `Z0`.
-- `Dữ liệu vùng`: biên vùng và phần giữ lại. Đường dao được tính lại từ dữ liệu này theo dao của khối, nên đổi dao rồi bấm `Cập nhật` là được. Riêng khối `Cắt rời` vẫn phải nhập lại JSON.
+- `Dữ liệu vùng`: biên vùng và phần giữ lại. Đường dao được tính lại từ dữ liệu này theo dao của khối, nhưng các khối `Phay hạ` nối tiếp nhau **phải dùng cùng một dao** (phần mềm sẽ báo lỗi nếu khác). Muốn đổi dao, cách chắc chắn nhất là chọn dao mới rồi nhập lại JSON, vì `Cắt rời` cũng cần tính lại.
 
 Muốn tự viết dữ liệu vùng: `domain` là biên ngoài, `keep` là danh sách các phần giữ lại, tất cả đi **cùng chiều kim đồng hồ**. Đoạn thẳng là `[x1, y1, x2, y2]`, cung là `[x1, y1, x2, y2, tâm x, tâm y, 0]` (0 = cùng chiều kim đồng hồ, 1 = ngược chiều). `open` = 1 cho tâm dao ra ngoài biên gần một bán kính, 0 thì không. Ví dụ mặt 40 x 30 chừa trụ bán kính 8:
 

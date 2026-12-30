@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## 0.14 - 2026-12-30
+
+- An toàn: báo lỗi khi các khối `Vùng` nối tiếp nhau theo độ sâu dùng dao khác nhau.
+
 ## 0.13 - 2026-12-30
 
 - Thẻ `Vùng` có hình minh hoạ và mô tả; README có mục `Khối Vùng`.
