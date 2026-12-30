@@ -265,6 +265,8 @@ class App(tk.Tk):
         self.forms[kind] = self._form(form, core.FIELDS[kind], kind)
         if kind == "file":
             ttk.Button(form, text=tr("Chọn file", "Load file"), command=self.pick_cur).grid(column=1, sticky="w")
+        if kind == "area":
+            self._area_help(frame)
         if PICTURES[kind]:
             path = os.path.join(HERE, "assets", PICTURES[kind])
             try:
@@ -275,6 +277,45 @@ class App(tk.Tk):
                 ttk.Label(frame, image=image).pack(side="right", anchor="n")
             except tk.TclError as e:
                 self.after(100, self.error, tr("Không nạp được ảnh", "Cannot load image") + f" {path}: {e}")
+
+    @staticmethod
+    def _area_help(parent):
+        """Hình và mô tả khối Vùng: vẽ thẳng bằng Canvas để chữ theo ngôn ngữ đang chọn."""
+        box = ttk.Frame(parent)
+        box.pack(side="right", anchor="n")
+        c = tk.Canvas(box, width=360, height=172, background="white", highlightthickness=0)
+        c.pack()
+        left, top, right, bottom, r = 20, 14, 220, 158, 9            # r: bán kính dao trên hình
+        c.create_rectangle(left - r, top - r, right + r, bottom + r, fill="#cfe0f5", outline="#1f77b4", width=2)
+        c.create_rectangle(left, top, right, bottom, outline="black", width=2)
+        islands = [(100, 86, 30), (180, 50, 16)]
+        for k in range(17):                                         # các đường quét ngang, tránh phần giữ
+            y = top - r + (bottom - top + 2 * r) * k / 16
+            x = left - r
+            for cx, cy, size in islands:
+                reach = (size + r) ** 2 - (y - cy) ** 2
+                if reach > 0:
+                    c.create_line(x, y, cx - reach ** 0.5, y, fill="#1f77b4")
+                    x = cx + reach ** 0.5
+            c.create_line(x, y, right + r, y, fill="#1f77b4")
+        for cx, cy, size in islands:
+            c.create_oval(cx - size - r, cy - size - r, cx + size + r, cy + size + r, outline="#1f77b4", width=2)
+            c.create_oval(cx - size, cy - size, cx + size, cy + size, fill="#e0a030", outline="black", width=2)
+        c.create_oval(right, 113, right + 2 * r, 113 + 2 * r, outline="#d62728", width=2)
+        for y, color, text in ((30, "#1f77b4", tr("Đường dao", "Tool path")),
+                               (62, "#e0a030", tr("Phần giữ lại", "Kept part")),
+                               (94, "black", tr("Biên vùng", "Area edge")),
+                               (126, "#d62728", tr("Dao", "Tool"))):
+            c.create_line(246, y, 262, y, fill=color, width=4)
+            c.create_text(268, y, text=text, anchor="w")
+        ttk.Label(box, wraplength=360, justify="left", text=tr(
+            "Phay phẳng cả một vùng xuống sâu DZ, chừa lại các phần cao hơn (gờ, trụ, thành). "
+            "Mỗi lớp Z: quét ngang, rồi chạy sát phần giữ và mép vùng.\n"
+            "Khối này do Nhập JSON CAD tạo ra: Phay hạ, Bậc hở, Mặt dưới. Nên chỉ sửa Z0, DZ và thông số chung.",
+            "Mills a whole area flat, DZ deep, and leaves the higher parts (rims, bosses, walls). "
+            "Each Z layer: sweep across, then follow the kept parts and the area edge.\n"
+            "Made by Import CAD JSON: Level, Open step, Bottom. Better edit only Z0, DZ and the general settings.",
+        )).pack(anchor="w", pady=(6, 0))
 
     # ------------------------------------------------------------ ngon ngu
     @staticmethod

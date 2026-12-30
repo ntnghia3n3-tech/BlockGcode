@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## 0.13 - 2026-12-30
+
+- Thẻ `Vùng` có hình minh hoạ và mô tả; README có mục `Khối Vùng`.
+
 ## 0.12 - 2026-12-30
 
 - Cửa sổ chính không còn cao hơn màn hình: thông số chung xếp hai cột, có thanh cuộn khi vẫn không đủ chỗ.

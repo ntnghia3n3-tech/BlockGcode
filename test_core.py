@@ -325,3 +325,14 @@ name = os.path.join(tempfile.mkdtemp(), "old.json")
 core.save_project(name, [old], "")
 assert core.load_project(name)[0][0]["params"]["autocomp"] is False
 print("OK bu do sau ren")
+
+# Vi du khoi Vung trong README phai chay dung: khong lem tru R8, phu het phan con lai
+b = bl("area", {}, dz=1, shape='{"open":1,"domain":[[-20,-15,-20,15],[-20,15,20,15],[20,15,20,-15],[20,-15,-20,-15]],"keep":[[[8,0,-8,0,0,0,0],[-8,0,8,0,0,0,0]]]}')
+core.build_program([b])
+low = [(p, q) for c, run in toolpath(b) if c for p, q in zip(run, run[1:]) if p[2] == q[2] == -1 and p[:2] != q[:2]]
+assert min(math.hypot(*p[:2]) for s in low for p in s) > 9.99
+for x in range(-19, 20, 2):
+    for y in range(-14, 15, 2):
+        if math.hypot(x, y) > 8.1:
+            assert min(geo2d.distance({"a": p[:2], "b": q[:2], "c": None}, (x, y)) for p, q in low) < 2.01, (x, y)
+print("OK vi du khoi Vung")

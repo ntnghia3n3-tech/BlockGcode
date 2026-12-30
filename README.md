@@ -58,6 +58,24 @@ Trochoidal tốn thời gian và dòng lệnh hơn nhiều. Nó có lợi chủ 
 - Phôi phải lớn hơn chi tiết ít nhất một đường kính dao mỗi phía, chưa kể chỗ kẹp.
 - Chưa làm được: hốc kín, phần treo, phần lồi ở mặt dưới, chỗ lõm trên biên hẹp hơn dao. Khi đó không tạo khối nào.
 
+## Khối Vùng
+
+Khối `Hộp` và `Ống` chỉ phay được hình chữ nhật và hình tròn. Khi cần hạ phẳng một mặt có hình dạng bất kỳ mà vẫn chừa lại gờ hoặc trụ lồi, dùng khối `Vùng`.
+
+Ở mỗi lớp Z, dao làm ba việc: quét ngang theo X, chạy sát quanh các phần giữ lại, rồi chạy dọc mép vùng. Hai đường quét cách nhau nhiều nhất nửa đường kính dao. Dao luôn cách phần giữ lại ít nhất một bán kính, nên góc trong bị lượn, và khe hẹp hơn dao thì còn sót (Nhật ký ghi diện tích và vị trí). Khi chuyển chỗ, dao đi thẳng nếu đường đi an toàn, nếu không thì nhấc lên `Z an toàn`.
+
+`Nhập JSON CAD` tự tạo khối này với các tên: `Phay hạ` (chi tiết có `add`, hoặc hạ cả mặt trên), `Bậc hở` (hốc hở ra cạnh), `Mặt dưới` (phay sau khi lật).
+
+- `Z0`: mặt bắt đầu cắt của khối. Mọi thứ phía trên mức này phải được cắt trước.
+- `Chiều sâu DZ`: cắt sâu thêm bao nhiêu kể từ `Z0`.
+- `Dữ liệu vùng`: biên vùng và phần giữ lại. Đường dao được tính lại từ dữ liệu này theo dao của khối, nên đổi dao rồi bấm `Cập nhật` là được. Riêng khối `Cắt rời` vẫn phải nhập lại JSON.
+
+Muốn tự viết dữ liệu vùng: `domain` là biên ngoài, `keep` là danh sách các phần giữ lại, tất cả đi **cùng chiều kim đồng hồ**. Đoạn thẳng là `[x1, y1, x2, y2]`, cung là `[x1, y1, x2, y2, tâm x, tâm y, 0]` (0 = cùng chiều kim đồng hồ, 1 = ngược chiều). `open` = 1 cho tâm dao ra ngoài biên gần một bán kính, 0 thì không. Ví dụ mặt 40 x 30 chừa trụ bán kính 8:
+
+```
+{"open":1,"domain":[[-20,-15,-20,15],[-20,15,20,15],[20,15,20,-15],[20,-15,-20,-15]],"keep":[[[8,0,-8,0,0,0,0],[-8,0,8,0,0,0,0]]]}
+```
+
 ## Vấu giữ
 
 Khối `Điểm` có ba ô: `Số vấu giữ` (0 = không có), `Rộng vấu`, `Cao vấu` (tính từ đáy đường cắt lên). Khi đi qua vấu, dao nhấc lên đỉnh vấu rồi hạ xuống tiếp. Vấu được rải đều và ưu tiên nằm trên đoạn thẳng. Khi nhập JSON CAD, chọn sẵn ở hàng nút thứ hai.
