@@ -25,7 +25,7 @@ Python 3.8+, chỉ thư viện chuẩn (Tkinter). `tools/draw_thread.py` cần P
 | `cadjson.py` | `import_model(data, general, flip, tabs, tools, corners, cut)`: JSON-of-CAD 1.0 -> khối. `Solid` = khoảng Z tại mỗi điểm; `_plan_side` gọi planner cho mặt trên và mặt dưới; cắt rời một lần hoặc hai lần (`CUTS`, `geo2d.part_of`); `_outline_corners` vét góc lõm của biên |
 | `planner.py` | `Side` (chia ô, độ sâu từng ô), `Plan`: `cylinders` -> tube, `rectangles` -> box, `areas` -> area. Bậc tính từ sâu lên nông, `carry` = mọi ô dao bậc sâu quét qua, bậc nông phải dọn trước. `check_order` kiểm khoá `cad` của khối trước khi sinh G-code |
 | `mask.py` | `Grid` và phép toán mặt nạ, mỗi hàng là một số nguyên |
-| `area.py` | Khối `area`: dữ liệu JSON {open, domain, keep}; quét ngang + chạy sát thành; `leftover` báo diện tích và vị trí sót. Bất biến: bậc trước phải quét hết mọi chỗ bậc sau đi tới (vòng ngoài ở `margin`), nếu không G0 đâm phôi. open=1 cho tâm dao ra ngoài biên tối đa R-0.05; lớp xuyên thủng open=0 |
+| `area.py` | Khối `area`: dữ liệu JSON {open, domain, keep, need?}; quét ngang + chạy sát thành; `restrict` chỉ giữ chỗ chạm mặt nạ `need`. Bất biến: bậc trước phải quét hết mọi chỗ bậc sau đi tới (vòng ngoài ở `margin`), nếu không G0 đâm phôi. open=1 cho tâm dao ra ngoài biên tối đa R-0.05; lớp xuyên thủng open=0 |
 | `toollib.py` | Thư viện dao (`~/.blockgcode_tools.json`), khoá `ttype, tool, tangle, tneck` nằm trong GENERAL của từng khối |
 | `geo2d.py` | `boundary` (biên đúng, đoạn + cung, vật liệu bên phải), `offset` (có kiểm chống lẹm), `to_points` |
 | `lang.py` | `tr(vi, en)`, `current`, `load/save` (`~/.blockgcode.json`) |
