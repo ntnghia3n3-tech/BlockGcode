@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## 0.15 - 2026-12-31
+
+- `Nhập JSON CAD` dùng nhiều dao trong thư viện: dao lớn trước, dao nhỏ chỉ làm chỗ dao lớn không vào được.
+- Ưu tiên khối `Hộp`, `Ống` (kể cả rãnh tròn quanh trụ lồi, bậc hở ra cạnh); khối `Vùng` chỉ làm phần còn lại.
+- `Cắt rời` hai lần, mỗi lần hai cạnh liền kề, dừng máy ở giữa để gá lại. Khối `Điểm` có ô `Dừng máy trước khi cắt`.
+- Vét góc: góc trong của hốc và góc lõm của biên được dao nhỏ nhất làm lại.
+- Danh sách khối có cột `Dao`. Báo lỗi khi xoá, sửa hoặc đổi thứ tự làm dao có thể đâm vào phôi.
+
 ## 0.14 - 2026-12-30
 
 - An toàn: báo lỗi khi các khối `Vùng` nối tiếp nhau theo độ sâu dùng dao khác nhau.

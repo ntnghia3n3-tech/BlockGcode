@@ -9,6 +9,7 @@ from tkinter import filedialog, ttk
 import cadjson
 import core
 import lang
+import planner
 import scrollframe
 import toollib
 import tooltips
@@ -27,7 +28,8 @@ class App(tk.Tk):
         self.title(f"Block Gcode Generator {core.VERSION} (Python) - NBP Team (IOP)")
         self.blocks, self.gcode, self.images = [], "", []
         self.view = None
-        self.flip = "X"                     # trục lật phôi cho mặt dưới
+        self.flip = 0                       # 0 = X, 1 = Y: trục lật phôi cho mặt dưới
+        self.cad_tools, self.cad_cut = 0, 0  # cách chọn dao và cách cắt rời khi nhập JSON CAD
         self.blinking = False
         problem = None
         try:
@@ -111,9 +113,9 @@ class App(tk.Tk):
         lower.pack(fill="both")
         train = ttk.LabelFrame(lower, text=tr("Danh sách khối", "Block Train"), padding=4)
         train.pack(side="left", fill="y")
-        self.tree = ttk.Treeview(train, columns=("on", "name", "type"), show="headings", height=11)
-        for col, text, width in [("on", tr("Chạy", "Run"), 40), ("name", tr("Tên", "Name"), 140),
-                                 ("type", tr("Loại", "Type"), 70)]:
+        self.tree = ttk.Treeview(train, columns=("on", "name", "type", "tool"), show="headings", height=11)
+        for col, text, width in [("on", tr("Chạy", "Run"), 40), ("name", tr("Tên", "Name"), 150),
+                                 ("type", tr("Loại", "Type"), 50), ("tool", tr("Dao", "Tool"), 50)]:
             self.tree.heading(col, text=text)
             self.tree.column(col, width=width, stretch=False)
         self.tree.pack(side="left", fill="y")
@@ -138,19 +140,26 @@ class App(tk.Tk):
         bar = ttk.Frame(self.page, padding=(4, 0))
         bar.pack(fill="x")
         ttk.Button(bar, text=tr("Nhập JSON CAD", "Import CAD JSON"), command=self.import_cad).pack(side="left", padx=2)
-        label = ttk.Label(bar, text=tr("Lật mặt dưới:", "Flip for bottom:"))
-        label.pack(side="left", padx=(8, 2))
-        axes = [tr("Quanh trục X", "About X"), tr("Quanh trục Y", "About Y")]
-        flip = ttk.Combobox(bar, values=axes, state="readonly", width=12)
-        flip.current("XY".index(self.flip))
-        flip.pack(side="left")
-        flip.bind("<<ComboboxSelected>>", lambda _: setattr(self, "flip", "XY"[flip.current()]))
-        tooltips.attach("app", "flip", label, flip)
-        for key, text in (("tabs", tr("Số vấu giữ:", "Holding tabs:")), ("tabw", tr("Rộng (mm):", "Width (mm):")),
-                          ("tabh", tr("Cao (mm):", "Height (mm):"))):
+        def choice(key, text, values, width, attribute, index):
             label = ttk.Label(bar, text=text)
-            label.pack(side="left", padx=(12, 2))
-            entry = ttk.Entry(bar, textvariable=self.cad_tabs[key], width=5)
+            label.pack(side="left", padx=(8, 2))
+            box = ttk.Combobox(bar, values=values, state="readonly", width=width)
+            box.current(index)
+            box.pack(side="left")
+            box.bind("<<ComboboxSelected>>", lambda _: setattr(self, attribute, box.current()))
+            tooltips.attach("app", key, label, box)
+        choice("cadtools", tr("Dao:", "Tools:"), [tr("Tự chọn, có vét góc", "Auto, clean corners"),
+                                                  tr("Tự chọn", "Auto"), tr("Một dao đang chọn", "Current tool only")],
+               18, "cad_tools", self.cad_tools)
+        choice("flip", tr("Lật quanh:", "Flip about:"), ["X", "Y"], 2, "flip", self.flip)
+        choice("cut", tr("Cắt rời:", "Cut out:"),
+               [tr("Một lần", "Once")] + [tr("Hai lần, trước: ", "Twice, first: ") + f"{k[:2]} {k[2:]}" for k in cadjson.CUTS],
+               19, "cad_cut", self.cad_cut)
+        for key, text in (("tabs", tr("Số vấu:", "Tabs:")), ("tabw", tr("Rộng:", "Width:")),
+                          ("tabh", tr("Cao:", "Height:"))):
+            label = ttk.Label(bar, text=text)
+            label.pack(side="left", padx=(8, 2))
+            entry = ttk.Entry(bar, textvariable=self.cad_tabs[key], width=4)
             entry.pack(side="left")
             tooltips.attach("app", "tabs", label, entry)
 
@@ -311,10 +320,10 @@ class App(tk.Tk):
         ttk.Label(box, wraplength=360, justify="left", text=tr(
             "Phay phẳng cả một vùng xuống sâu DZ, chừa lại các phần cao hơn (gờ, trụ, thành). "
             "Mỗi lớp Z: quét ngang, rồi chạy sát phần giữ và mép vùng.\n"
-            "Khối này do Nhập JSON CAD tạo ra: Phay hạ, Bậc hở, Mặt dưới. Nên chỉ sửa Z0, DZ và thông số chung.",
+            "Khối này do Nhập JSON CAD tạo ra (Phay hạ, Vét góc), chỉ dùng cho chỗ khối Hộp và Ống không làm được. Không sửa tay.",
             "Mills a whole area flat, DZ deep, and leaves the higher parts (rims, bosses, walls). "
             "Each Z layer: sweep across, then follow the kept parts and the area edge.\n"
-            "Made by Import CAD JSON: Level, Open step, Bottom. Better edit only Z0, DZ and the general settings.",
+            "Made by Import CAD JSON (Level, Corners), only where Box and Tube blocks cannot do the job. Do not edit by hand.",
         )).pack(anchor="w", pady=(6, 0))
 
     # ------------------------------------------------------------ ngon ngu
@@ -433,7 +442,7 @@ class App(tk.Tk):
         self.tree.delete(*self.tree.get_children())
         for i, b in enumerate(self.blocks):
             self.tree.insert("", "end", iid=str(i), values=(
-                "[x]" if b["enabled"] else "[ ]", b["name"], core.title(b["type"])))
+                "[x]" if b["enabled"] else "[ ]", b["name"], core.title(b["type"]), core.tool_short(b["general"])))
         if select is not None and 0 <= select < len(self.blocks):
             self.tree.selection_set(str(select))
 
@@ -477,6 +486,8 @@ class App(tk.Tk):
         i = self._selected()
         block = self._form_block()
         block["enabled"] = self.blocks[i]["enabled"]
+        if self.blocks[i].get("cad") and self.blocks[i]["type"] == block["type"]:
+            block["cad"] = self.blocks[i]["cad"]         # giữ quan hệ trước sau của khối từ JSON CAD
         self.blocks[i] = block
         self._refresh(i)
 
@@ -496,6 +507,8 @@ class App(tk.Tk):
     def make_gcode(self):
         self.gcode = ""          # khong de luu nham G-code cu khi sinh loi
         self.code_view.delete("1.0", "end")
+        for warning in planner.check_order(self.blocks):
+            self.log(tr("LƯU Ý: ", "NOTE: ") + warning)
         self.gcode = core.build_program(copy.deepcopy(self.blocks),
                                         self.description.get("1.0", "end"))
         self.code_view.insert("1.0", self.gcode)
@@ -543,18 +556,24 @@ class App(tk.Tk):
         tabs = (core.to_number(self.cad_tabs["tabs"].get(), tr("Số vấu giữ", "Holding tabs"), int),
                 core.to_number(self.cad_tabs["tabw"].get(), tr("Rộng vấu", "Tab width")),
                 core.to_number(self.cad_tabs["tabh"].get(), tr("Cao vấu", "Tab height")))
+        tools = [t for t in self.tools if t["ttype"] == "flat"] if self.cad_tools < 2 else None
+        if tools == []:
+            raise ValueError(tr("Thư viện chưa có dao phẳng nào. Hãy lưu dao bằng nút +, hoặc chọn 'Một dao đang chọn'",
+                                "The library has no flat end mill. Save one with +, or choose 'Current tool only'"))
         path = filedialog.askopenfilename(title=tr("Chọn mô hình JSON-of-CAD", "Select a JSON-of-CAD model"),
                                           filetypes=[("JSON", "*.json")])
         if not path:
             return
-        blocks, description, notes = cadjson.load_model(path, general, self.flip, tabs)
+        blocks, description, notes = cadjson.load_model(
+            path, general, flip="XY"[self.flip], tabs=tabs, tools=tools, corners=self.cad_tools == 0,
+            cut=["once", *cadjson.CUTS][self.cad_cut])
         core.build_program(copy.deepcopy(blocks))      # thử sinh: lỗi thì giữ nguyên danh sách cũ
         self.blocks = blocks
         self.gcode = ""
         self.code_view.delete("1.0", "end")
         self.description.delete("1.0", "end")
         self.description.insert("1.0", description)
-        self._refresh(len(blocks) - 1)
+        self._refresh(0)
         self.log(tr("Đã tạo", "Created") + f" {len(blocks)} " + tr("khối từ", "blocks from") + f" {path}")
         for note in notes:
             self.log(tr("LƯU Ý: ", "NOTE: ") + note)

@@ -269,11 +269,11 @@ def offset(loop, radius):
             q = point_at(piece, k / n)
             if min(distance(e, q) for e in loop) < radius - 1e-3:
                 raise ValueError(narrow)
-    return path
+    return [p for p in path if length(p) > 1e-6]
 
 
 def to_points(path, fmt):
-    """Đổi đường kín thành bảng 'N: X, Y, T, R' của khối Điểm; cung chia không quá 90 độ."""
+    """Đổi đường thành bảng 'N: X, Y, T, R' của khối Điểm; cung chia không quá 90 độ."""
     rows = []
     for p in path:
         if length(p) < 1e-6:
@@ -281,30 +281,32 @@ def to_points(path, fmt):
         n = 1 if p["c"] is None else max(1, math.ceil(sweep(p) / (math.pi / 2) - 1e-6))
         kind, r = (0, 0) if p["c"] is None else (-1 if p["ccw"] else 1, p["r"])
         rows += [(point_at(p, k / n), kind, r) for k in range(n)]
-    rows.append((rows[0][0], 0, 0))
+    rows.append((point_at(path[-1], 1), 0, 0))
     return "".join(f"{i}: {fmt(q[0])}, {fmt(q[1])}, {kind}, {fmt(r)}\n"
                    for i, (q, kind, r) in enumerate(rows, 1))
 
 
-def triangle_pocket(vertices, radius, step):
-    """Đường phay sạch hốc tam giác: các tam giác đồng dạng quanh tâm nội tiếp, từ trong ra ngoài.
 
-    Trả về đường kín (đoạn thẳng), hoặc None nếu dao không lọt. step <= radius thì không sót ở góc.
-    """
-    a, b, c = vertices
-    la, lb, lc = math.dist(b, c), math.dist(c, a), math.dist(a, b)
-    total = la + lb + lc
-    centre = tuple((la * a[k] + lb * b[k] + lc * c[k]) / total for k in (0, 1))
-    inradius = abs(cross(sub(b, a), sub(c, a))) / total
-    reach = inradius - radius                  # tâm dao lùi vào tối đa được bao nhiêu so với vòng ngoài
-    if reach < -1e-9:
-        return None
-    n = math.ceil(max(reach, 0) / min(step, radius) - 1e-9)
-    points = [centre]
-    for i in range(1, n + 1):                  # vòng thứ n cách thành đúng bán kính dao
-        offset_from_wall = inradius - reach * i / n
-        k = 1 - offset_from_wall / inradius
-        ring = [add(centre, sub(v, centre), k) for v in (a, b, c)]
-        points += ring + ring[:1]
-    points.append(centre)
-    return [{"a": p, "b": q, "c": None} for p, q in zip(points, points[1:]) if math.dist(p, q) > 1e-6]
+def part_of(path, start, end):
+    """Đoạn của một đường kín, từ vị trí start đến end (mm dọc theo đường, được quá một vòng)."""
+    total = sum(length(p) for p in path)
+    out, at = [], 0.0
+    for p in path * 3:
+        size = length(p)
+        a, b = max(start + total, at), min(end + total, at + size)
+        if b - a > 1e-6:
+            out.append(dict(p, a=point_at(p, (a - at) / size), b=point_at(p, (b - at) / size)))
+        at += size
+    return out
+
+
+def corner_of(path, sx, sy):
+    """Vị trí trên đường kín gần góc (sx, sy) nhất của hình bao."""
+    marks, at = [], 0.0
+    for p in path:
+        n = max(1, math.ceil(length(p) / 0.05))
+        marks += [(at + length(p) * k / n, point_at(p, k / n)) for k in range(n)]
+        at += length(p)
+    w = max(q[0] for _, q in marks) - min(q[0] for _, q in marks)
+    h = max(q[1] for _, q in marks) - min(q[1] for _, q in marks)
+    return max(marks, key=lambda m: sx * m[1][0] / w + sy * m[1][1] / h)[0]

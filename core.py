@@ -13,7 +13,7 @@ import area
 import geo2d
 from lang import tr
 
-VERSION = "0.14"      # doi so nay thi ghi them vao CHANGELOG.md
+VERSION = "0.15"      # doi so nay thi ghi them vao CHANGELOG.md
 EPS = 1e-6
 
 # ---------------------------------------------------------------- 1. Tham so
@@ -50,6 +50,7 @@ FIELDS = {
                ("tabs", ("Số vấu giữ", "Holding tabs"), 0),
                ("tabw", ("Rộng vấu (mm)", "Tab width (mm)"), 3.0),
                ("tabh", ("Cao vấu (mm)", "Tab height (mm)"), 1.0),
+               ("pause", ("Dừng máy trước khi cắt", "Stop before cutting"), False),
                ("points", ("N: X, Y, T, R",) * 2, "1: 2, 5.5\n2: 4, 3\n")],
     "area": [_Z0, ("dz", _DZ, 0.1), ("shape", ("Dữ liệu vùng", "Area data"), "")],
     "file": [("path", ("File .cur", ".cur file"), ""), _Z0, ("dz", _DZ, 1.0)],
@@ -171,6 +172,12 @@ def tool_name(g):
     if g["ttype"] == "thread":
         text += tr(f", {fmt(g['tangle'])} độ, cổ {fmt(g['tneck'])}", f", {fmt(g['tangle'])} deg, neck {fmt(g['tneck'])}")
     return text
+
+
+def tool_short(g):
+    """Tên dao thật ngắn cho cột trong danh sách khối."""
+    kind = {"ball": tr("Cầu ", "Ball "), "vbit": "V ", "thread": tr("Ren ", "Thr ")}.get(g.get("ttype", "flat"), "D")
+    return kind + fmt(float(g["tool"]))
 
 
 def tool_code(g):
@@ -625,9 +632,10 @@ def gen_area(w, p, g, ox, oy):
     t, feed, zs, safe = g["tool"], g["feed"], g["zspeed"], g["zsafe"]
     require(safe > 0, tr("Vùng: Z an toàn phải > 0 vì có thể còn phần lồi tới Z = 0",
                          "Area: safe Z must be > 0 because raised features may reach Z = 0"))
-    domain, keep, open_edge = area.decode(p["shape"])
+    domain, keep, open_edge, need = area.decode(p["shape"])
     region = area.Region(domain, keep, t / 2, open_edge)
-    plan = area.ordered(region, area.toolpath_runs(region, min(t * (1 - g["overlap"] / 100), t / 2)))
+    runs = area.toolpath_runs(region, min(t * (1 - g["overlap"] / 100), t / 2))
+    plan = area.ordered(region, area.restrict(runs, need[0], need[1], t / 2) if need else runs)
     require(bool(plan), tr("Vùng quá hẹp so với dao", "The area is too narrow for the tool"))
 
     previous = p["z0"]
@@ -742,7 +750,8 @@ def build_program(blocks, description="", writer=None):
             p = parse_params(FIELDS[b["type"]], b["params"])
             check_general(g)
             check_tool(g, b["type"], p)
-            if b["type"] == "area":              # bậc sau hạ nhanh xuống đáy bậc trước: phải cùng cỡ dao
+            if b["type"] == "area" and not b.get("cad"):   # khối từ JSON CAD: planner.check_order lo
+                # bậc sau hạ nhanh xuống đáy bậc trước: phải cùng cỡ dao
                 shape = (g["ttype"], g["tool"])
                 require(not any(abs(z - p["z0"]) < 1e-3 and other != shape for z, other in floors),
                         tr("các khối Vùng nối tiếp nhau theo độ sâu phải dùng cùng một dao, nếu không dao có thể "
@@ -752,10 +761,16 @@ def build_program(blocks, description="", writer=None):
                 floors.append((p["z0"] - p["dz"], shape))
             require(g["zsafe"] > p["z0"], tr("Z an toàn phải cao hơn Z0", "Safe Z must be above Z0"))
             tool = tool_code(g)
-            if last_tool is not None and tool != last_tool:    # dừng máy để thay dao và đặt lại Z0
+            change = last_tool is not None and tool != last_tool
+            pause = last_tool is not None and p.get("pause", False)
+            if change or pause:                  # dừng máy để thay dao, hoặc để gá lại phôi
                 w.raw("M5")
-                w.raw(f";THAY DAO / CHANGE TOOL: {tool}")
-                w.raw(";Dat lai Z0, bam Cycle Start / Set Z0 again, press Cycle Start")
+                if change:
+                    w.raw(f";THAY DAO / CHANGE TOOL: {tool}")
+                    w.raw(";Dat lai Z0 / Set Z0 again")
+                if pause:
+                    w.raw(";GA LAI PHOI, khong lam xe dich / RE-CLAMP the part, do not move it")
+                w.raw(";Bam Cycle Start de chay tiep / Press Cycle Start to go on")
                 w.raw("M0")
             last_tool = tool
             if tool not in tools:

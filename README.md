@@ -47,16 +47,36 @@ Trochoidal tốn thời gian và dòng lệnh hơn nhiều. Nó có lợi chủ 
 
 ## Nhập mô hình JSON-of-CAD
 
-Đặt đường kính dao và các thông số chung trước, rồi bấm `Nhập JSON CAD`. Danh sách khối hiện tại bị **thay thế**.
+1. Lưu các dao bạn có vào thư viện (nút `+`), xoá dao mẫu bạn không có. Đặt `Bước Z`, tốc độ và các thông số chung.
+2. Ở hàng nút thứ hai, chọn cách dùng dao, trục lật, cách cắt rời, vấu giữ.
+3. Bấm `Nhập JSON CAD`. Danh sách khối hiện tại bị **thay thế**.
 
-- Gốc: Z = 0 ở mặt trên chi tiết, X và Y như trong JSON (tâm mô hình).
-- Hình khoét xuyên nằm trên biên (trụ, hộp, tam giác) đi vào đường biên. Lỗ trong lòng thành khối Ống, hốc hộp thành khối Hộp, hốc tam giác thành khối Điểm chạy các tam giác đồng dạng từ trong ra (góc trong lượn bán kính dao). Lỗ xuyên cắt sâu thêm 0,1 mm.
-- Cuối danh sách luôn là khối `Điểm` tên `Cắt rời`: đường biên dời ra ngoài nửa đường kính dao, chạy cùng chiều kim đồng hồ. Độ sâu chỉnh ở `Chiều sâu DZ` rồi bấm `Cập nhật`. **Đổi đường kính dao thì phải nhập lại JSON.**
-- **Hốc hở ra cạnh** thành khối `Vùng` tên `Bậc hở`, dao chạy ra ngoài cạnh để không sót góc.
-- **Có `add`, hoặc hạ cả mặt trên:** mỗi bậc cao thấp thành một khối `Vùng` (`Phay hạ 1, 2, ...`), lỗ cũng nằm trong các khối này. `Z0` là đỉnh phần cao nhất, phôi dày bằng cả phần lồi.
-- **Mặt dưới:** khối `Mặt dưới` được tạo sẵn nhưng **tắt**. Cắt xong mặt trên, lật chi tiết theo trục đã chọn ở ô `Lật mặt dưới` (quanh X: đổi trước ra sau; quanh Y: đổi trái sang phải), giữ tâm X, Y, đặt lại Z0 ở mặt đang hướng lên, rồi chỉ bật các khối đó. Chọn trục **trước** khi nhập; đổi trục thì nhập lại JSON.
-- Phôi phải lớn hơn chi tiết ít nhất một đường kính dao mỗi phía, chưa kể chỗ kẹp.
-- Chưa làm được: hốc kín, phần treo, phần lồi ở mặt dưới, chỗ lõm trên biên hẹp hơn dao. Khi đó không tạo khối nào.
+Gốc: Z = 0 ở mặt cao nhất của chi tiết, X và Y như trong JSON (tâm mô hình).
+
+### Dao
+
+- `Tự chọn, có vét góc`: dùng mọi dao phẳng trong thư viện. Mỗi lỗ, hốc dùng dao lớn nhất nhỏ hơn bề rộng của nó. Dao nhỏ hơn chỉ chạy ở chỗ dao lớn để lại, dao nhỏ nhất làm nhọn thêm các góc.
+- `Tự chọn`: như trên nhưng không vét góc.
+- `Một dao đang chọn`: chỉ dùng dao đang nhập ở `Thông số chung` (phẳng hoặc cầu).
+
+Thứ tự khối: dao lớn trước; cùng một dao thì `Ống`, `Hộp` trước, `Vùng` sau; cắt rời sau cùng, bằng dao lớn nhất đi lọt mọi chỗ lõm của biên. Mỗi lần đổi dao, máy dừng ở `M0`.
+
+### Các khối được tạo
+
+- `Lỗ`, `Rãnh tròn` (khối Ống); `Hốc`, `Bậc hở` (khối Hộp; bậc hở chạy lố ra ngoài cạnh để không sót góc).
+- `Phay hạ`, `Vét góc` (khối Vùng): phần mà Hộp và Ống không làm được.
+- `Vét góc biên`, `Cắt rời` (khối Điểm): đường biên thật dời ra ngoài nửa đường kính dao. Độ sâu chỉnh ở `Chiều sâu DZ` rồi bấm `Cập nhật`.
+- `Mặt dưới - ...`: tạo sẵn nhưng **tắt**. Cắt xong mặt trên, lật chi tiết theo trục đã chọn (X: đổi trước ra sau; Y: đổi trái sang phải), giữ tâm X, Y, đặt lại Z0 ở mặt đang hướng lên, rồi chỉ bật các khối đó.
+
+Lỗ xuyên cắt sâu thêm 0,1 mm. Nhật ký ghi kích thước phôi, các dao sẽ dùng và chỗ còn sót.
+
+Đổi dao, đổi trục lật hay đổi hình dạng thì nhập lại JSON. Khối `Vùng` dựa vào những khối chạy trước nó: nếu các khối đó bị xoá, sửa nông đi hoặc chuyển xuống sau, `Tạo G-code` sẽ báo lỗi. Nếu chúng chỉ bị tắt, Nhật ký cảnh báo.
+
+### Cắt rời hai lần
+
+Chọn `Hai lần, trước: X- Y+` (hoặc ba cặp cạnh khác; X- trái, X+ phải, Y- trước, Y+ sau). Phần mềm tạo `Cắt rời 1` cho hai cạnh đó và `Cắt rời 2` cho hai cạnh còn lại. Giữa hai khối, máy tắt trục chính và dừng ở `M0`: kẹp chi tiết bằng hai cạnh vừa cắt rồi bấm Cycle Start. Không làm xê dịch chi tiết; nếu có thì đặt lại gốc X, Y. `Z an toàn` phải cao hơn đồ kẹp. Cách này không dùng vấu.
+
+Chưa làm được: hốc kín, phần treo, phần lồi ở mặt dưới, chỗ khoét hẹp hơn mọi dao. Khi đó không tạo khối nào.
 
 ## Khối Vùng
 
@@ -64,11 +84,11 @@ Khối `Hộp` và `Ống` chỉ phay được hình chữ nhật và hình trò
 
 Ở mỗi lớp Z, dao làm ba việc: quét ngang theo X, chạy sát quanh các phần giữ lại, rồi chạy dọc mép vùng. Hai đường quét cách nhau nhiều nhất nửa đường kính dao. Dao luôn cách phần giữ lại ít nhất một bán kính, nên góc trong bị lượn, và khe hẹp hơn dao thì còn sót (Nhật ký ghi diện tích và vị trí). Khi chuyển chỗ, dao đi thẳng nếu đường đi an toàn, nếu không thì nhấc lên `Z an toàn`.
 
-`Nhập JSON CAD` tự tạo khối này với các tên: `Phay hạ` (chi tiết có `add`, hoặc hạ cả mặt trên), `Bậc hở` (hốc hở ra cạnh), `Mặt dưới` (phay sau khi lật).
+`Nhập JSON CAD` tự tạo khối này với các tên `Phay hạ` và `Vét góc`, chỉ ở chỗ khối `Hộp` và `Ống` không làm được.
 
 - `Z0`: mặt bắt đầu cắt của khối. Mọi thứ phía trên mức này phải được cắt trước.
 - `Chiều sâu DZ`: cắt sâu thêm bao nhiêu kể từ `Z0`.
-- `Dữ liệu vùng`: biên vùng và phần giữ lại. Đường dao được tính lại từ dữ liệu này theo dao của khối, nhưng các khối `Phay hạ` nối tiếp nhau **phải dùng cùng một dao** (phần mềm sẽ báo lỗi nếu khác). Muốn đổi dao, cách chắc chắn nhất là chọn dao mới rồi nhập lại JSON, vì `Cắt rời` cũng cần tính lại.
+- `Dữ liệu vùng`: biên vùng, phần giữ lại, và (nếu có) `need`: các ô còn phải phay. Muốn đổi dao, hãy nhập lại JSON.
 
 Muốn tự viết dữ liệu vùng: `domain` là biên ngoài, `keep` là danh sách các phần giữ lại, tất cả đi **cùng chiều kim đồng hồ**. Đoạn thẳng là `[x1, y1, x2, y2]`, cung là `[x1, y1, x2, y2, tâm x, tâm y, 0]` (0 = cùng chiều kim đồng hồ, 1 = ngược chiều). `open` = 1 cho tâm dao ra ngoài biên gần một bán kính, 0 thì không. Ví dụ mặt 40 x 30 chừa trụ bán kính 8:
 
@@ -154,6 +174,8 @@ Lưu ý: hình dạng rãnh ren phụ thuộc hình dạng mũi dao. `Đường 
 | `blockgcode.py` | Giao diện chính |
 | `run.bat` | Chạy chương trình trên Windows |
 | `cadjson.py` | Đọc JSON-of-CAD, tạo khối |
+| `planner.py` | Chia việc cho nhiều dao, hình cơ bản trước |
+| `mask.py` | Lưới ô đánh dấu chỗ đã phay |
 | `area.py` | Đường dao dọn vùng của khối `Vùng` |
 | `toollib.py` | Thư viện dao |
 | `geo2d.py` | Đường biên và đường dao cắt biên |

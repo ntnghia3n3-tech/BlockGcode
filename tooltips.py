@@ -165,9 +165,18 @@ TEXT = {  # khoá: (tiếng Việt, English)
     "thread.left": (
         "Bật: ren trái. Tắt: ren phải.",
         "On: left-hand thread. Off: right-hand thread."),
+    "app.cadtools": (
+        "Dao dùng khi nhập JSON CAD. Tự chọn: dùng mọi dao phẳng trong thư viện, dao lớn chạy trước, dao nhỏ chỉ làm chỗ dao lớn không vào được. Vét góc: dao nhỏ nhất làm nhọn thêm các góc trong. Hãy xoá khỏi thư viện những dao bạn không có.",
+        "Tools for CAD JSON import. Auto: uses every flat end mill in the library, large tools first, small ones only where the large ones do not fit. Clean corners: the smallest tool sharpens inner corners. Delete tools you do not own from the library."),
+    "app.cut": (
+        "Một lần: cắt cả vòng, giữ chi tiết bằng vấu. Hai lần: cắt hai cạnh liền kề đã ghi, máy dừng để bạn kẹp lại bằng hai cạnh đó, rồi cắt hai cạnh còn lại. X- trái, X+ phải, Y- trước, Y+ sau.",
+        "Once: cut all around, tabs hold the part. Twice: cut the two named adjacent sides, the machine stops so you can clamp on them, then cut the other two. X- left, X+ right, Y- front, Y+ back."),
+    "points.pause": (
+        "Tắt trục chính và dừng (M0) trước khối này, để gá lại phôi. Bấm Cycle Start để chạy tiếp.",
+        "Stop the spindle and pause (M0) before this block, to clamp the part again. Press Cycle Start to go on."),
     "app.flip": (
-        "Cách lật chi tiết để phay mặt dưới. Quanh trục X: đổi trước ra sau. Quanh trục Y: đổi trái sang phải. Chọn TRƯỚC khi nhập JSON CAD; đổi lựa chọn thì phải nhập lại.",
-        "How the part is turned over to mill the bottom. About X: front goes to back. About Y: left goes to right. Choose BEFORE importing CAD JSON; import again after changing it."),
+        "Trục lật chi tiết để phay mặt dưới. X: đổi trước ra sau. Y: đổi trái sang phải. Chọn TRƯỚC khi nhập JSON CAD; đổi lựa chọn thì phải nhập lại.",
+        "Axis to turn the part over for the bottom. X: front goes to back. Y: left goes to right. Choose BEFORE importing CAD JSON; import again after changing it."),
     "view.mode": (
         "Đường dao: đường đi của tâm dao. Biên: thành của vùng bị cắt, có tính góc lượn do dao tròn.",
         "Tool path: path of the tool centre. Boundary: walls of the cut area, with round corners from the round tool."),

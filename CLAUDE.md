@@ -22,7 +22,9 @@ Python 3.8+, chỉ thư viện chuẩn (Tkinter). `tools/draw_thread.py` cần P
 | `core.py` | Bảng tham số `GENERAL`, `FIELDS` -> `Writer` -> `gen_*` -> `build_program`, `toolpath` -> lưu/nạp |
 | `blockgcode.py` | `App`: giao diện chính, Block Train, Log |
 | `run.bat` | Chạy trên Windows (CRLF, chỉ ASCII) |
-| `cadjson.py` | `import_model`: JSON-of-CAD 1.0 -> khối. Không `add`: `_plain_front` (tube/box/points; hốc hở ra cạnh -> area `Bậc hở`). Hạ cả mặt trên: đi như có `add`. Có `add`: `_area_blocks` theo từng bậc (`Solid` = khoảng Z tại mỗi điểm). Biên ngoài -> points `Cắt rời`. Mặt dưới -> khối area TẮT, lật quanh trục X hoặc Y (`import_model(..., flip)`, `App.flip` trên thanh công cụ) |
+| `cadjson.py` | `import_model(data, general, flip, tabs, tools, corners, cut)`: JSON-of-CAD 1.0 -> khối. `Solid` = khoảng Z tại mỗi điểm; `_plan_side` gọi planner cho mặt trên và mặt dưới; cắt rời một lần hoặc hai lần (`CUTS`, `geo2d.part_of`); `_outline_corners` vét góc lõm của biên |
+| `planner.py` | `Side` (chia ô, độ sâu từng ô), `Plan`: `cylinders` -> tube, `rectangles` -> box, `areas` -> area. Bậc tính từ sâu lên nông, `carry` = mọi ô dao bậc sâu quét qua, bậc nông phải dọn trước. `check_order` kiểm khoá `cad` của khối trước khi sinh G-code |
+| `mask.py` | `Grid` và phép toán mặt nạ, mỗi hàng là một số nguyên |
 | `area.py` | Khối `area`: dữ liệu JSON {open, domain, keep}; quét ngang + chạy sát thành; `leftover` báo diện tích và vị trí sót. Bất biến: bậc trước phải quét hết mọi chỗ bậc sau đi tới (vòng ngoài ở `margin`), nếu không G0 đâm phôi. open=1 cho tâm dao ra ngoài biên tối đa R-0.05; lớp xuyên thủng open=0 |
 | `toollib.py` | Thư viện dao (`~/.blockgcode_tools.json`), khoá `ttype, tool, tangle, tneck` nằm trong GENERAL của từng khối |
 | `geo2d.py` | `boundary` (biên đúng, đoạn + cung, vật liệu bên phải), `offset` (có kiểm chống lẹm), `to_points` |
@@ -103,5 +105,5 @@ Mỗi khối vẽ đường tâm dao hoặc biên vùng cắt (loại trừ nhau
 - `core.check_tool` quyết định dao nào dùng được cho khối nào; `cut_radius` cho bề rộng vết cắt (dùng khi vẽ biên).
 - `build_program` chèn `M5`, `M0` khi `tool_code` đổi giữa hai khối. G-code không được phụ thuộc ngôn ngữ (có phép thử).
 - Vấu giữ nằm trong `follow`: `place_tabs` chọn chỗ, `split_tabs` cắt đường tại mép vấu.
-- `import_model(data, general, flip, tabs)`: `tabs = (số, rộng, cao)`; `through_extra` cộng thêm bán kính cho dao cầu.
+- `through_extra` cộng thêm bán kính cho dao cầu. `pause` của khối points: dừng M0 để gá lại.
 - Ren: `thread_comp` = tự bù (răng nhọn 60 độ, dao T một rãnh) + `comp`. `load_project` đặt `autocomp=False` cho file trước 0.11.

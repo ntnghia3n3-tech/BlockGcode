@@ -131,7 +131,7 @@ for cut_, run in toolpath(blocks[2]):
         assert abs(gap(p1[:2]) - 2) < 0.01, p1
 # mat duoi: khoi 'Mat duoi' tao san nhung tat, toa do y doi dau
 low = cadjson.import_model(dict(model, operations=[rect(12, 10, 1, -5, y=8)]), G)
-assert "WARNING" in low[1] and [(b["type"], b["enabled"]) for b in low[0]] == [("points", True), ("area", False)]
+assert "WARNING" in low[1] and [(b["type"], b["enabled"]) for b in low[0]] == [("points", True), ("box", False)]
 assert low[0][1]["params"]["dz"] == 0.5
 ys = [p[1] for c, run in toolpath(low[0][1]) if c for p in run if p[2] < -0.4]
 assert -11.01 < min(ys) and max(ys) < -4.99, (min(ys), max(ys))   # tam dao trong hoc y = -13..-3
@@ -157,7 +157,7 @@ print("OK json cad")
 V = [[-20.0, -10.0], [25.0, -10.0], [-5.0, 8.0]]
 wedge = {"operation": "subtract", "shape": {"type": "triangular_prism", "height": 4, "vertices": V, "position": [0, 0, 5]}}
 blocks = cadjson.import_model(dict(model, operations=[wedge]), G)[0]
-assert [b["type"] for b in blocks] == ["points", "points"] and blocks[0]["params"]["dz"] == 2
+assert [b["type"] for b in blocks] == ["area", "points"] and blocks[0]["params"]["dz"] == 2
 sides = [{"a": a, "b": b, "c": None} for a, b in zip(V, V[1:] + V[:1])]
 floor = [(p0[:2], p1[:2]) for cut_, run in toolpath(blocks[0]) if cut_
          for p0, p1 in zip(run, run[1:]) if abs(p0[2] + 2) < 1e-6 and abs(p1[2] + 2) < 1e-6]
@@ -178,19 +178,19 @@ boss = plus({"type": "cylinder", "radius": 8, "height": 3, "position": [0, 0, 6.
 ear = plus({"type": "box", "length": 20, "width": 10, "height": 10, "position": [0, 35, 0]})
 hole = cyl(3, 0, 0, h=30)
 blocks = cadjson.import_model(dict(model, operations=[boss, ear, cyl(5, -30, 0), hole]), G)[0]
-assert [b["type"] for b in blocks] == ["area", "area", "points"], [b["name"] for b in blocks]
-assert [(b["params"]["z0"], b["params"]["dz"]) for b in blocks[:2]] == [(0.0, 3.0), (-3.0, 10.1)]
-assert blocks[2]["params"]["dz"] == 13.1
+assert [b["type"] for b in blocks] == ["tube", "tube", "area", "points"], [b["name"] for b in blocks]
+assert [(b["params"]["z0"], b["params"]["dz"]) for b in blocks[:3]] == [(0.0, 13.1), (0.0, 13.1), (0.0, 3.0)]
+assert blocks[3]["params"]["dz"] == 13.1
 core.build_program(blocks)
-for c, run in toolpath(blocks[0]):           # quanh tru loi: tam dao khong vao gan hon R + 8, ke ca khi cat
+for c, run in toolpath(blocks[2]):           # quanh tru loi: tam dao khong vao gan hon R + 8, ke ca khi cat
     for p in run if c else []:
         r = math.hypot(p[0], p[1])
         assert p[2] > -1e-6 or r > 10 - 0.02 or r <= 1 + 0.02, p      # trong lo giua tru duoc phep
-for c, run in toolpath(blocks[0]):           # chay nhanh phai o tren dinh phan loi
+for c, run in toolpath(blocks[2]):           # chay nhanh phai o tren dinh phan loi
     for p0, p1 in zip(run, run[1:]) if not c else []:
         if math.dist(p0[:2], p1[:2]) > 1e-6:
             assert min(p0[2], p1[2]) > 0, (p0, p1)
-pts = [p for c, run in toolpath(blocks[1]) if c for p in run if p[2] < -12]
+pts = [p for b in blocks[:2] for c, run in toolpath(b) if c for p in run if p[2] < -12]
 for p in pts:                                # lop xuyen: chi cat trong hai lo
     assert math.hypot(p[0] + 30, p[1]) < 3.01 or math.hypot(p[0], p[1]) < 1.01, p
 assert pts
@@ -203,13 +203,14 @@ else:
 # co hep 1,3 mm giua thanh va mieng ham ho: dao phai duoc ra ngoai bien de don sach
 neck = dict(model, base={"type": "box", "length": 60, "width": 30, "height": 4},
             operations=[cyl(12.7, 30, 0), rect(12, 30, 1, -2, x=22)])
-b = cadjson.import_model(neck, G)[0][-1]
-floor = [p for c, run in toolpath(b) if c for p in run if abs(p[2] + 0.5) < 1e-6]
-assert min(math.dist(p[:2], (16.5, 0)) for p in floor) < 2.01
+b = [x for x in cadjson.import_model(neck, G)[0] if not x["enabled"]]
+floor = [(p, q) for x in b for c, run in toolpath(x) if c for p, q in zip(run, run[1:])
+         if abs(p[2] + 0.5) < 1e-6 and abs(q[2] + 0.5) < 1e-6 and p[:2] != q[:2]]
+assert min(geo2d.distance({"a": p[:2], "b": q[:2], "c": None}, (16.5, 0)) for p, q in floor) < 2.01
 # lat quanh truc Y: x doi dau, y giu nguyen
 side = dict(model, operations=[rect(12, 10, 1, -5, x=20, y=8)])
 for axis, cx, cy in (("X", 20, -8), ("Y", -20, 8)):
-    b = cadjson.import_model(side, G, axis)[0][-1]
+    b = cadjson.import_model(side, G, axis)[0][1]
     pts = [p for c, run in toolpath(b) if c for p in run if p[2] < -0.4]
     mid = [(min(p[i] for p in pts) + max(p[i] for p in pts)) / 2 for i in (0, 1)]
     assert abs(mid[0] - cx) < 0.1 and abs(mid[1] - cy) < 0.1, (axis, mid)
@@ -219,8 +220,8 @@ print("OK add va mat duoi")
 def names(ops, base=None, **g):
     return cadjson.import_model(dict(model, base=base or model["base"], operations=ops), dict(G, **g))[0]
 step = names([rect(3, 60, 4, 5, x=48.5)])                 # bac hep hon dao nhung ho ra canh
-assert [b["type"] for b in step] == ["area", "points"]
-xs = [p[0] for c, run in toolpath(step[0]) if c for p in run if p[2] < -1.9 and abs(p[1]) < 30]
+assert [b["type"] for b in step] == ["box", "points"]
+xs = [p[0] for c, run in toolpath(step[0]) if c for p in run if p[2] < -1.9]
 assert min(xs) > 49 - 0.01
 low = names([rect(120, 80, 4, 5)])                         # ha ca mat tren 2 mm: phoi con day 8
 assert low[-1]["params"]["dz"] == 8.1
@@ -229,20 +230,25 @@ fit = names([boss, cyl(2, -30, 0, h=30)])                  # lo dung bang dao kh
 assert any(math.dist(p[:2], (-30, 0)) < 0.01 and p[2] < -13 for b in fit[:-1] for c, run in toolpath(b) if c for p in run)
 # bac thu hai: G0 xuong khong duoc cham dai phoi sot ngoai bien (bac truoc phai quet het cho bac sau di toi)
 import area
-ops = [plus({"type": "cylinder", "radius": 3, "height": 4, "position": [-25, 15, 0]}), cyl(5, -18.5, 13, h=1, z=1.5),
+ops = [plus({"type": "cylinder", "radius": 3, "height": 4, "position": [-25, 15, 0]}),
+       {"operation": "subtract", "shape": {"type": "triangular_prism", "height": 1, "position": [-18.5, 13, 1.5],
+                                           "vertices": [[-5, -4], [5, -4], [0, 6]]}},
        plus({"type": "cylinder", "radius": 3, "height": 2, "position": [1.5, -6, 3]})]
 b = names(ops, {"type": "box", "length": 50, "width": 30, "height": 4}, tool=2.0)
 def floor_of(block):
     z = -block["params"]["dz"] + block["params"]["z0"]
     return [{"a": p[:2], "b": q[:2], "c": None} for c, run in toolpath(block) if c for p, q in zip(run, run[1:])
             if abs(p[2] - z) < 1e-6 and abs(q[2] - z) < 1e-6 and math.dist(p[:2], q[:2]) > 1e-6]
-first = floor_of(b[0])
-for s in floor_of(b[1]):
+levels = [x for x in b if x["type"] == "area"]
+first = [s for x in b if x["type"] != "points" and x["params"]["z0"] == 0 for s in floor_of(x)]
+deeper = [s for x in levels if x["params"]["z0"] < 0 for s in floor_of(x)]
+assert deeper
+for s in deeper:
     for k in range(24):
         q = (s["a"][0] + 0.95 * math.cos(k * math.pi / 12), s["a"][1] + 0.95 * math.sin(k * math.pi / 12))
         assert min(geo2d.distance(e, q) for e in first) < 1.03, q
 # lo cat qua bien khi co add: khong duoc sinh them bac xuyen thung gia
-assert [b["type"] for b in names([boss, cyl(9, 20, 28, h=30)])] == ["area", "points"]
+assert [b["type"] for b in names([boss, cyl(9, 20, 28, h=30)])][-2:] == ["area", "points"]
 print("OK loi tu mo phong")
 
 # Vau giu: ngoai vau cat dung het chieu sau, tren vau dao khong thap hon dinh vau, du so vau va be rong
@@ -348,3 +354,70 @@ except ValueError:
 else:
     raise AssertionError("hai dao")
 print("OK Vung cung dao")
+
+# Nhieu dao: dao lon truoc, hinh co ban truoc, vung chi lam phan con lai (0.15)
+import planner
+def flat(*sizes):
+    return [dict(ttype="flat", tool=float(d), tangle=60.0, tneck=0.0) for d in sizes]
+def multi(ops, sizes, **kw):
+    return cadjson.import_model(dict(model, operations=ops), G, tools=flat(*sizes), **kw)
+blocks, _, notes = multi([rect(40, 30, 4, 5), cyl(2, -40, 0),
+                          plus({"type": "cylinder", "radius": 8, "height": 3, "position": [36, 0, 6.5]})], (2, 8, 4))
+kinds = [(b["type"], b["general"]["tool"]) for b in blocks]
+sizes = [d for _, d in kinds[:-1]]
+assert sizes == sorted(sizes, reverse=True) and kinds[-1] == ("points", 8.0), kinds
+assert ("tube", 2.0) in kinds                             # lo D4: dao nho hon lo, khong khoan bang dao D4
+for d in set(sizes):
+    same = [k for k, e in kinds[:-1] if e == d]
+    assert same == sorted(same, key=lambda k: k == "area"), kinds
+assert planner.check_order(blocks) == []
+assert core.build_program(blocks).split("\n").count("M0") == len(set(sizes)) - 1 + (sizes[-1] != 8)
+pocket = [b for b in multi([rect(40, 30, 4, 5)], (8, 2))[0] if b["general"]["tool"] == 2]
+assert [b["type"] for b in pocket] == ["area"]
+for c, run in toolpath(pocket[0]):                        # dao nho chi vet 4 goc
+    for p in run if c else []:
+        assert abs(p[0]) > 20 - 6 and abs(p[1]) > 15 - 6 and abs(p[0]) < 19.01 and abs(p[1]) < 14.01, p
+assert not any(b["general"]["tool"] == 2 for b in multi([rect(40, 30, 4, 5)], (8, 2), corners=False)[0])
+def refused(change):
+    bs, _, _ = multi([boss, plus({"type": "box", "length": 30, "width": 60, "height": 1, "position": [-35, 0, 5.5]})], (6,))
+    assert any(b["type"] == "area" and b["cad"]["after"] for b in bs)
+    change(bs)
+    try:
+        return planner.check_order(bs)
+    except ValueError:
+        return None
+def last(bs):
+    return next(i for i, b in enumerate(bs) if b["cad"]["after"])
+assert refused(lambda bs: None) == []
+assert refused(lambda bs: bs.insert(0, bs.pop(last(bs)))) is None                # dao thu tu
+assert refused(lambda bs: bs[last(bs)]["general"].update(tool=8.0)) is None      # doi dao
+assert refused(lambda bs: bs.pop(last(bs) - 1)) is None                          # xoa khoi chay truoc
+assert refused(lambda bs: bs[last(bs) - 1].update(enabled=False))                # tat: chi canh bao
+print("OK nhieu dao")
+
+# Cat roi hai lan: hai nua noi nhau, phu ca vong, dung may o giua
+whole = [p[:2] for c, run in toolpath(multi([cyl(10, 50, 0)], (4,))[0][-1]) if c for p in run]
+for cut in cadjson.CUTS:
+    one, two = multi([cyl(10, 50, 0)], (4,), cut=cut, tabs=(4, 3.0, 1.0))[0][-2:]
+    assert two["params"]["pause"] and not one["params"]["pause"] and one["params"]["tabs"] == 0
+    code = core.build_program([one, two]).split("\n")
+    assert code.count("M0") == 1
+    halves = []
+    for b in (one, two):
+        halves.append([{"a": p[:2], "b": q[:2], "c": None} for c, run in toolpath(b) if c
+                       for p, q in zip(run, run[1:]) if p[2] == q[2] == -10.1 and p[:2] != q[:2]])
+    for q in whole:
+        assert min(geo2d.distance(e, q) for e in halves[0] + halves[1]) < 0.06, (cut, q)
+    side = {"X-": (-52, 0), "X+": (52, 20), "Y-": (0, -32), "Y+": (0, 32)}
+    for k, half in ((0, cut), (1, None)):
+        for name_, q in side.items():
+            near = min(geo2d.distance(e, q) for e in halves[k]) < 0.1
+            assert near == ((name_ in (cut[:2], cut[2:])) == (k == 0)), (cut, k, name_)
+print("OK cat roi hai lan")
+
+# Goc lom cua bien: dao cat roi lon de lai goc luon, dao nho vet
+ell = multi([rect(40, 30, 20, 0, x=40, y=25)], (10, 2))[0]
+assert [b["general"]["tool"] for b in ell] == [2, 10] and ell[0]["type"] == "points"
+near = min(math.dist(p[:2], (21, 11)) for c, run in toolpath(ell[0]) if c for p in run)
+assert near < 0.02, near
+print("OK goc bien")

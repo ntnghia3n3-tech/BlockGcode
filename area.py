@@ -5,23 +5,27 @@ Dữ liệu vùng (chuỗi JSON của khối 'area'): {"domain": [đoạn...], "
   Đoạn thẳng [ax, ay, bx, by]; cung [ax, ay, bx, by, cx, cy, ccw].
 open = 1: tâm dao được ra ngoài domain tối đa một bán kính (bằng đúng bề rộng rãnh cắt rời);
 open = 0 (lớp xuyên thủng): không được ra ngoài, để không cắt rời sớm.
+need (tuỳ chọn): mặt nạ các ô còn phải phay; có nó thì dao chỉ chạy những chỗ chạm tới các ô đó.
 Tâm dao hợp lệ: trong domain, ngoài phần giữ, và cách phần giữ ít nhất bán kính dao.
 """
 import json
 import math
 
 import geo2d
+import mask
 from lang import tr
 
 
-def encode(domain, keep, open_edge):
+def encode(domain, keep, open_edge, need=None):
     def one(p):
         row = [round(v, 6) for v in (*p["a"], *p["b"])]
         if p["c"] is not None:
             row += [round(p["c"][0], 6), round(p["c"][1], 6), int(p["ccw"])]
         return row
-    return json.dumps({"open": int(open_edge), "domain": [one(p) for p in domain], "keep": [[one(p) for p in lp] for lp in keep]},
-                      separators=(",", ":"))
+    data = {"open": int(open_edge), "domain": [one(p) for p in domain], "keep": [[one(p) for p in lp] for lp in keep]}
+    if need is not None:
+        data["need"] = need
+    return json.dumps(data, separators=(",", ":"))
 
 
 def decode(text):
@@ -36,12 +40,13 @@ def decode(text):
         domain = [one(v) for v in data["domain"]]
         keep = [[one(v) for v in lp] for lp in data["keep"]]
         open_edge = bool(data["open"])
+        need = mask.decode(data["need"]) if "need" in data else None
         if not domain:
             raise KeyError
     except (ValueError, KeyError, TypeError, IndexError):
         raise ValueError(tr("Dữ liệu vùng trống hoặc sai (khối này do Nhập JSON CAD tạo ra)",
                             "Area data is empty or invalid (this block is created by CAD JSON import)"))
-    return domain, keep, open_edge
+    return domain, keep, open_edge, need
 
 
 def polygon(loop):
@@ -172,38 +177,19 @@ def ordered(region, runs):
     return out
 
 
-def leftover(domain, keep, radius, open_edge, stepover, cell=0.25):
-    """(diện tích mm2 dao không tới được, tâm của chỗ sót lớn nhất): góc trong, khe hẹp, lỗ nhỏ hơn dao."""
-    region = Region(domain, keep, radius, open_edge)
-    xs = [q[0] for q in region.outer[1]]
-    ys = [q[1] for q in region.outer[1]]
-    x0, y0 = min(xs), min(ys)
-    covered = set()
-    for run in toolpath_runs(region, stepover):
+
+def restrict(runs, grid, need, radius):
+    """Chỉ giữ những chỗ mà dao chạm tới phần còn phải phay (thêm chút lố để các đoạn gối nhau)."""
+    out = []
+    for run in runs:
         for p in run:
-            n = max(1, math.ceil(geo2d.length(p) / cell))
-            for k in range(n + 1):
-                qx, qy = geo2d.point_at(p, k / n)
-                reach = int(radius / cell) + 2
-                i0, j0 = round((qx - x0) / cell), round((qy - y0) / cell)
-                for i in range(i0 - reach, i0 + reach + 1):
-                    for j in range(j0 - reach, j0 + reach + 1):
-                        if math.hypot(x0 + i * cell - qx, y0 + j * cell - qy) <= radius + 0.05:
-                            covered.add((i, j))
-    missed = set()
-    for i in range(int((max(xs) - x0) / cell) + 1):
-        for j in range(int((max(ys) - y0) / cell) + 1):
-            q = (x0 + i * cell, y0 + j * cell)
-            if (i, j) not in covered and geo2d.inside(region.outer, q) and not region.in_keep(q):
-                missed.add((i, j))
-    total, largest = len(missed), []
-    while missed:
-        group = [missed.pop()]
-        for i, j in group:                     # gom các ô kề nhau thành một chỗ
-            for near in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
-                if near in missed:
-                    missed.remove(near)
-                    group.append(near)
-        largest = max(largest, group, key=len)
-    spot = tuple(sum(c[k] for c in largest) / len(largest) * cell + (x0, y0)[k] for k in (0, 1)) if largest else None
-    return total * cell * cell, spot
+            if geo2d.length(p) < 1e-9:
+                parts = [p] if grid.touches(need, *p["a"], radius) else []
+            else:
+                parts = clip(p, lambda q: grid.touches(need, q[0], q[1], radius + 0.3))
+            for part in parts:
+                if out and math.dist(out[-1][-1]["b"], part["a"]) < 2e-3:
+                    out[-1].append(part)
+                else:
+                    out.append([part])
+    return out
