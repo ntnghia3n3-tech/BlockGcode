@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## 0.16 - 2027-01-01
+
+- `Nới rãnh`: rãnh cắt rời rộng hơn dao. Mỗi lớp chạy đường ngoài trước, đường sát biên sau.
+- Mỗi dao trong thư viện nhớ bước Z, tốc độ cắt, tốc độ hạ Z và vòng quay. Nhập JSON CAD lấy thông số theo từng dao.
+
 ## 0.15 - 2026-12-31
 
 - `Nhập JSON CAD` dùng nhiều dao trong thư viện: dao lớn trước, dao nhỏ chỉ làm chỗ dao lớn không vào được.

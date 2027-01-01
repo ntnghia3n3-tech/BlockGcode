@@ -421,3 +421,51 @@ assert [b["general"]["tool"] for b in ell] == [2, 10] and ell[0]["type"] == "poi
 near = min(math.dist(p[:2], (21, 11)) for c, run in toolpath(ell[0]) if c for p in run)
 assert near < 0.02, near
 print("OK goc bien")
+
+# Noi ranh: moi lop chay duong ngoai truoc, duong chinh sau, khong nhac dao; vau con nguyen
+def cut_path(b, z):
+    return [(p, q) for c, run in toolpath(b) if c for p, q in zip(run, run[1:]) if p[2] == q[2] == z and p[:2] != q[:2]]
+for cut, tabs in (("once", (0, 3.0, 1.0)), ("once", (4, 3.0, 1.0)), ("X-Y+", (0, 3.0, 1.0))):
+    for wide in (0.5, 1.0, 3.2):
+        b = multi([cyl(10, 50, 0)], (4,), cut=cut, tabs=tabs, widen=wide)[0][-1 if cut == "once" else -2]
+        low = cut_path(b, -10.1)
+        away = [gap(p[:2]) for s in low for p in s]
+        assert min(away) > 2 - 0.02 and max(away) < 2 + wide + 0.02, (cut, wide, min(away), max(away))
+        assert abs(gap(low[0][0][:2]) - 2 - wide) < 0.02                  # duong ngoai truoc
+        bridges = cut_path(b, -9.1)
+        if tabs[0]:                                                        # tren ca hai duong, moi vau dai 3 + 4
+            inner = sum(math.dist(p, q) for p, q in bridges if max(gap(p[:2]), gap(q[:2])) < 2.02)
+            outer_ = sum(math.dist(p, q) for p, q in bridges if min(gap(p[:2]), gap(q[:2])) > 2 + wide - 0.02)
+            whole_in = sum(math.dist(p, q) for p, q in cut_path(b, -9.0) if max(gap(p[:2]), gap(q[:2])) < 2.02)
+            assert 4 * 7 - 0.5 < inner % whole_in and abs(inner - outer_) < 1.5 + 8 * wide, (inner, outer_)
+        runs = toolpath(b)
+        assert sum(1 for c, run in runs if not c) <= 3, "khong duoc nhac dao giua cac lop"
+right = [gap_ for gap_ in (math.hypot(*p[:2]) for s in cut_path(pts_block(ring, dz=1, widen=-1.0), -1) for p in s)]
+assert abs(min(right) - 19) < 0.01 and abs(max(right) - 20) < 0.01       # vong cung chieu kim dong ho: phai = trong
+for bad in (pts_block(ring, dict(tool=4.0), widen=3.5), pts_block(ring, dict(ttype="vbit", tangle=90.0), widen=0.5, dz=1)):
+    try:
+        core.build_program([bad])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("noi ranh")
+print("OK noi ranh")
+
+# Thu vien: moi dao nho thong so cat; file cu chi co hinh hoc van doc duoc
+import toollib
+toollib.PATH = os.path.join(tempfile.mkdtemp(), "tools.json")
+fast = toollib.parse(dict(ttype="flat", tool=8.0, zstep=0.5, feed=600, spindle=9000, zspeed=100))
+slow = toollib.parse(dict(ttype="flat", tool=2.0, zstep=0.05))
+toollib.save([fast, slow])
+assert toollib.load() == [fast, slow] and toollib.find([fast, slow], dict(G, tool=2.0)) == 1
+made = cadjson.import_model(dict(model, operations=[rect(40, 30, 4, 5), cyl(1.5, -40, 0)]), G, tools=toollib.load())[0]
+for b in made:
+    want = fast if b["general"]["tool"] == 8 else slow
+    assert all(b["general"][k] == want[k] for k in toollib.KEYS), b["name"]
+assert {b["general"]["tool"] for b in made} == {8.0, 2.0}
+code = core.build_program(made)
+assert "S9000 M3" in code and "S5000 M3" in code and "F600" in code
+with open(toollib.PATH, "w") as f:
+    json.dump([dict(ttype="flat", tool=3.0, tangle=60.0, tneck=0.0)], f)
+assert toollib.load()[0]["zstep"] == 0.1
+print("OK thu vien dao")

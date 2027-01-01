@@ -29,8 +29,8 @@ TEXT = {  # khoá: (tiếng Việt, English)
         "Dao V: đường kính mũi (0 = nhọn). Dao ren: đường kính cổ phía trên răng, để kiểm tra cổ có cạ phôi không (0 = không kiểm). Dao phẳng, dao cầu bỏ qua ô này.",
         "V-bit: tip diameter (0 = sharp). Thread mill: neck diameter above the tooth, used to check rubbing (0 = no check). Ignored for flat and ball nose."),
     "app.library": (
-        "Thư viện dao. Chọn một dao để điền vào các ô bên dưới. + lưu dao đang nhập, - xoá dao đang chọn. Dao mẫu chỉ là ví dụ, hãy nhập số đo dao thật.",
-        "Tool library. Pick a tool to fill the boxes below. + saves the current tool, - deletes the selected one. Samples are only examples, enter your real tool sizes."),
+        "Thư viện dao. Chọn một dao để điền hình dạng, bước Z, tốc độ cắt, tốc độ hạ Z và vòng quay của nó. + lưu các ô hiện tại cho dao này (dao đã có thì cập nhật), - xoá dao đang chọn. Khi nhập JSON CAD, mỗi khối lấy thông số theo dao của nó.",
+        "Tool library. Pick a tool to fill in its shape, Z step, feed, Z speed and spindle speed. + saves the current boxes for this tool (updates it if it exists), - deletes the selected tool. On CAD JSON import, each block uses the settings of its own tool."),
     "app.tabs": (
         "Vấu giữ cho khối Cắt rời khi nhập JSON CAD: số vấu (0 = không có), bề rộng và chiều cao phần để lại (mm). Sau khi nhập vẫn sửa được trong khối Cắt rời.",
         "Holding tabs for the Cut out block on CAD JSON import: count (0 = none), width and height left (mm). You can still edit them in the Cut out block."),
@@ -171,6 +171,12 @@ TEXT = {  # khoá: (tiếng Việt, English)
     "app.cut": (
         "Một lần: cắt cả vòng, giữ chi tiết bằng vấu. Hai lần: cắt hai cạnh liền kề đã ghi, máy dừng để bạn kẹp lại bằng hai cạnh đó, rồi cắt hai cạnh còn lại. X- trái, X+ phải, Y- trước, Y+ sau.",
         "Once: cut all around, tabs hold the part. Twice: cut the two named adjacent sides, the machine stops so you can clamp on them, then cut the other two. X- left, X+ right, Y- front, Y+ back."),
+    "points.widen": (
+        "Làm rãnh rộng hơn dao: mỗi lớp, dao chạy trước một đường song song cách ra chừng này, về BÊN TRÁI hướng đi (số âm: bên phải), rồi mới chạy đường chính. 0 = không nới. Tối đa 0,8 x đường kính dao.",
+        "Make the slot wider than the tool: in each layer the tool first follows a parallel path this far to the LEFT of the direction (negative: right), then the main path. 0 = off. At most 0.8 x tool diameter."),
+    "app.widen": (
+        "Nới rãnh cắt rời ra phía ngoài chi tiết (mm), để phoi dễ thoát và mặt biên mịn hơn. 0 = rãnh rộng bằng dao. Nên dùng 0,5 - 1 mm. Thời gian cắt rời tăng gần gấp đôi.",
+        "Widen the cut-out slot away from the part (mm), for better chip removal and a cleaner edge. 0 = slot as wide as the tool. Try 0.5 - 1 mm. Cut-out time nearly doubles."),
     "points.pause": (
         "Tắt trục chính và dừng (M0) trước khối này, để gá lại phôi. Bấm Cycle Start để chạy tiếp.",
         "Stop the spindle and pause (M0) before this block, to clamp the part again. Press Cycle Start to go on."),

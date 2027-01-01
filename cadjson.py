@@ -14,6 +14,7 @@ import area
 import core
 import geo2d
 import planner
+import toollib
 from lang import tr
 
 THROUGH = 0.1          # lỗ xuyên cắt sâu thêm (mm)
@@ -142,11 +143,13 @@ def _plan_side(solid, ops, shapes, outer, depth, thickness, from_top, tools, gen
     return plan
 
 
-def import_model(data, general, flip="X", tabs=(0, 3.0, 1.0), tools=None, corners=True, cut="once"):
+def import_model(data, general, flip="X", tabs=(0, 3.0, 1.0), tools=None, corners=True, cut="once",
+                 widen=0.0):
     """data: JSON đã đọc; general: thông số chung; flip: trục lật cho mặt dưới ("X" hoặc "Y").
 
     tools: các dao phẳng được phép dùng (None = chỉ dao trong general); corners: vét góc bằng dao nhỏ nhất;
-    cut: "once" hoặc một khoá của CUTS (cắt rời hai lần). Trả về (blocks, mô tả, các lưu ý).
+    cut: "once" hoặc một khoá của CUTS (cắt rời hai lần); widen: nới rãnh cắt rời ra phía ngoài (mm).
+    Mỗi dao trong tools mang theo bước Z, tốc độ, vòng quay của nó. Trả về (blocks, mô tả, các lưu ý).
     """
     core.require(isinstance(data, dict) and data.get("schema_version") == "1.0"
                  and data.get("units") == "mm" and isinstance(data.get("operations"), list),
@@ -156,8 +159,8 @@ def import_model(data, general, flip="X", tabs=(0, 3.0, 1.0), tools=None, corner
     core.require(flip in ("X", "Y"), tr("Trục lật chỉ nhận X hoặc Y", "Flip axis must be X or Y"))
     core.require(cut == "once" or cut in CUTS, tr("Cách cắt rời không hợp lệ", "Invalid cut-out mode"))
     general = {**{k: d for k, _, d in core.GENERAL}, **general}
-    keys = ("ttype", "tool", "tangle", "tneck")
-    tools = sorted(({k: t[k] for k in keys} for t in (tools or [general])), key=lambda t: -t["tool"])
+    core.require(widen >= 0, tr("Nới rãnh phải >= 0", "Widen slot must be >= 0"))
+    tools = sorted(({k: t[k] for k in toollib.KEYS if k in t} for t in (tools or [general])), key=lambda t: -t["tool"])
     for t in tools:
         core.check_general({**general, **t})
         core.check_tool(t)
@@ -223,19 +226,38 @@ def import_model(data, general, flip="X", tabs=(0, 3.0, 1.0), tools=None, corner
                  + "\n".join(problems))
     blocks = front.blocks("", True, general)
 
-    # ---- cắt rời: dao lớn nhất đi lọt mọi chỗ lõm của biên
-    for t in tools:
-        try:
-            path, cutter = geo2d.offset(outer, t["tool"] / 2), t
-            break
-        except ValueError:
-            if t is tools[-1]:
-                raise
+    # ---- cắt rời: dao lớn nhất đi lọt mọi chỗ lõm của biên, kể cả khi nới rãnh
+    def cutter_for(wider):
+        for t in tools:
+            try:
+                found = geo2d.offset(outer, t["tool"] / 2)
+                if wider:
+                    core.require(wider <= 0.8 * t["tool"], tr(
+                        f"Nới rãnh tối đa 0,8 x đường kính dao = {core.fmt(0.8 * t['tool'])} mm",
+                        f"Widen slot by at most 0.8 x tool diameter = {core.fmt(0.8 * t['tool'])} mm"))
+                    geo2d.side_offset(found, wider, True)
+                return found, t
+            except ValueError as e:
+                problem = e
+        raise problem
+    core.require(widen <= 0.8 * tools[0]["tool"], tr(
+        f"Nới rãnh tối đa 0,8 x đường kính dao = {core.fmt(0.8 * tools[0]['tool'])} mm",
+        f"Widen slot by at most 0.8 x tool diameter = {core.fmt(0.8 * tools[0]['tool'])} mm"))
+    try:
+        path, cutter = cutter_for(widen)
+    except ValueError:
+        if not widen:
+            raise
+        path, cutter = cutter_for(0.0)
+        widen = 0.0
+        notes.append(tr("KHÔNG nới được rãnh cắt rời: biên có chỗ lõm quá hẹp.",
+                        "The cut-out slot could NOT be widened: the outline has a concave spot that is too narrow."))
     extra, tool = through_extra(cutter), cutter["tool"]
 
     def cut_block(name, piece, **params):
         full = {key: default for key, _, default in core.FIELDS["points"]}
-        full.update(z0=0.0, dz=round(height + extra, 4), points=geo2d.to_points(piece, core.fmt), **params)
+        full.update(z0=0.0, dz=round(height + extra, 4), points=geo2d.to_points(piece, core.fmt), widen=widen,
+                    **params)
         blocks.append({"type": "points", "name": name, "enabled": True, "params": full,
                        "general": {**general, **cutter},
                        "cad": {"id": uuid.uuid4().hex, "after": [], "tool": tool,
@@ -300,7 +322,8 @@ def import_model(data, general, flip="X", tabs=(0, 3.0, 1.0), tools=None, corner
 
     used = sorted({b["general"]["tool"] for b in blocks}, reverse=True)
     notes.append(tr("Dao sẽ dùng: ", "Tools to use: ") + ", ".join(f"D{core.fmt(d)}" for d in used)
-                 + tr(f"; cắt rời bằng dao D{core.fmt(tool)}.", f"; cut-out with D{core.fmt(tool)}."))
+                 + tr(f"; cắt rời bằng dao D{core.fmt(tool)}, rãnh rộng {core.fmt(tool + widen)} mm.",
+                      f"; cut-out with D{core.fmt(tool)}, slot {core.fmt(tool + widen)} mm wide."))
     if top - (base["position"][2] + thick / 2) > EPS:
         notes.append(tr(f"Z0 nằm ở đỉnh phần lồi, cao hơn mặt base {core.fmt(round(top - bottom - thick, 4))} mm.",
                         f"Z0 is the top of the raised features, {core.fmt(round(top - bottom - thick, 4))} mm above "
@@ -312,7 +335,7 @@ def import_model(data, general, flip="X", tabs=(0, 3.0, 1.0), tools=None, corner
                         f"{core.fmt(tool / 2)} mm; chỗ xuyên cắt sâu thêm {core.fmt(extra)} mm.",
                         f"Ball nose: pocket floors keep ridges up to {ridge:.2f} mm, wall feet get radius "
                         f"{core.fmt(tool / 2)} mm; through cuts go {core.fmt(extra)} mm deeper."))
-    room = max(tool, front.beyond)
+    room = max(tool + widen, front.beyond)
     notes.append(tr(f"Phôi phải rộng hơn {core.fmt(round(size_x + 2 * room, 2))} x {core.fmt(round(size_y + 2 * room, 2))} "
                     f"mm (chưa kể chỗ kẹp), dày {core.fmt(height)} mm, lót tấm hy sinh.",
                     f"Stock must be larger than {core.fmt(round(size_x + 2 * room, 2))} x "

@@ -37,7 +37,7 @@ class App(tk.Tk):
         except (OSError, ValueError) as e:
             problem = str(e)
         self.cad_tabs = {"tabs": tk.StringVar(value="4"), "tabw": tk.StringVar(value="3"),
-                         "tabh": tk.StringVar(value="1")}
+                         "tabh": tk.StringVar(value="1"), "widen": tk.StringVar(value="0")}
         broken = None
         try:
             self.tools = toollib.load()
@@ -156,12 +156,12 @@ class App(tk.Tk):
                [tr("Một lần", "Once")] + [tr("Hai lần, trước: ", "Twice, first: ") + f"{k[:2]} {k[2:]}" for k in cadjson.CUTS],
                19, "cad_cut", self.cad_cut)
         for key, text in (("tabs", tr("Số vấu:", "Tabs:")), ("tabw", tr("Rộng:", "Width:")),
-                          ("tabh", tr("Cao:", "Height:"))):
+                          ("tabh", tr("Cao:", "Height:")), ("widen", tr("Nới rãnh:", "Widen slot:"))):
             label = ttk.Label(bar, text=text)
             label.pack(side="left", padx=(8, 2))
             entry = ttk.Entry(bar, textvariable=self.cad_tabs[key], width=4)
             entry.pack(side="left")
-            tooltips.attach("app", "tabs", label, entry)
+            tooltips.attach("app", "widen" if key == "widen" else "tabs", label, entry)
 
     # ------------------------------------------------------------ thu vien dao
     def _library(self, parent):
@@ -187,14 +187,18 @@ class App(tk.Tk):
             self.general[key][1](core.fmt(value) if type(value) is float else value)
 
     def _save_tool(self):
-        spec = [row for row in core.GENERAL if row[0] in toollib.KEYS]
-        tool = core.parse_params(spec, {k: self.general[k][0]() for k in toollib.KEYS})
-        core.check_tool(tool)
-        if tool not in self.tools:
-            toollib.save(self.tools + [tool])
-            self.tools.append(tool)
-            self.log(tr("Đã lưu dao: ", "Saved tool: ") + core.tool_name(tool))
-        self._show_library(self.tools.index(tool))
+        tool = toollib.parse({k: self.general[k][0]() for k in toollib.KEYS})
+        i = toollib.find(self.tools, tool)
+        tools = self.tools + [tool] if i is None else self.tools[:i] + [tool] + self.tools[i + 1:]
+        toollib.save(tools)
+        self.tools = tools
+        self.log((tr("Đã lưu dao: ", "Saved tool: ") if i is None else tr("Đã cập nhật dao: ", "Updated tool: "))
+                 + core.tool_name(tool) + tr(
+                     f" - bước Z {core.fmt(tool['zstep'])}, tốc độ cắt {core.fmt(tool['feed'])}, "
+                     f"hạ Z {core.fmt(tool['zspeed'])}, trục chính {core.fmt(tool['spindle'])}",
+                     f" - Z step {core.fmt(tool['zstep'])}, feed {core.fmt(tool['feed'])}, "
+                     f"Z speed {core.fmt(tool['zspeed'])}, spindle {core.fmt(tool['spindle'])}"))
+        self._show_library(toollib.find(self.tools, tool))
 
     def _delete_tool(self):
         i = self.library.current()
@@ -475,8 +479,7 @@ class App(tk.Tk):
                     value = values[key]
                     setter(core.fmt(value) if type(value) is float else value)
 
-        shape = {k: {**common, **b["general"]}[k] for k in toollib.KEYS}     # tên dao theo khối đang chọn
-        self._show_library(self.tools.index(shape) if shape in self.tools else None)
+        self._show_library(toollib.find(self.tools, core.parse_params(core.GENERAL, b["general"])))     # dao của khối
 
     def add(self):
         self.blocks.append(self._form_block())
@@ -566,6 +569,7 @@ class App(tk.Tk):
             return
         blocks, description, notes = cadjson.load_model(
             path, general, flip="XY"[self.flip], tabs=tabs, tools=tools, corners=self.cad_tools == 0,
+            widen=core.to_number(self.cad_tabs["widen"].get(), tr("Nới rãnh", "Widen slot")),
             cut=["once", *cadjson.CUTS][self.cad_cut])
         core.build_program(copy.deepcopy(blocks))      # thử sinh: lỗi thì giữ nguyên danh sách cũ
         self.blocks = blocks

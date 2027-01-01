@@ -272,6 +272,65 @@ def offset(loop, radius):
     return [p for p in path if length(p) > 1e-6]
 
 
+def flip(path):
+    """Cùng đường đó, đi ngược lại."""
+    return [dict(p, a=p["b"], b=p["a"], **({"ccw": not p["ccw"]} if p["c"] is not None else {})) for p in reversed(path)]
+
+
+def side_offset(path, w, closed):
+    """Đường song song cách path một khoảng w về bên trái hướng đi (w < 0: bên phải).
+
+    Chịu được toạ độ đã làm tròn 4 chữ số: chỗ nối gần trơn thì nối thẳng, không tìm giao điểm.
+    """
+    if w < 0:
+        return flip(side_offset(flip(path), -w, closed))
+    narrow = tr(f"Đường cắt có chỗ lõm quá hẹp để nới rãnh {w:g} mm", f"The path is too narrow to widen the slot by {w:g} mm")
+    path = [p for p in path if length(p) > 0.02]
+    moved = []
+    for p in path:
+        q = dict(p)
+        for end, t in (("a", 0), ("b", 1)):
+            d = tangent(p, t)
+            q[end] = add(p[end], (-d[1], d[0]), w)
+        if p["c"] is not None:
+            q["r"] = p["r"] + (-w if p["ccw"] else w)
+            if q["r"] <= 1e-3:
+                raise ValueError(narrow)
+        moved.append(q)
+    joints = {}
+    for i in range(len(path) if closed else len(path) - 1):
+        j = (i + 1) % len(path)
+        u, v = tangent(path[i], 1), tangent(path[j], 0)
+        turn = math.atan2(cross(u, v), u[0] * v[0] + u[1] * v[1])
+        m, n = moved[i], moved[j]
+        if abs(turn) < 0.03:
+            joints[i] = {"a": m["b"], "b": n["a"], "c": None}
+        elif turn < 0:
+            joints[i] = {"a": m["b"], "b": n["a"], "c": path[i]["b"], "r": w, "ccw": False}
+        else:
+            if m["c"] is None and n["c"] is None:
+                hits = line_line(m["a"], m["b"], n["a"], n["b"])
+            elif m["c"] is None:
+                hits = line_circle(m["a"], m["b"], n["c"], n["r"])
+            elif n["c"] is None:
+                hits = line_circle(n["a"], n["b"], m["c"], m["r"])
+            else:
+                hits = circle_circle(m["c"], m["r"], n["c"], n["r"])
+            if not hits:
+                raise ValueError(narrow)
+            m["b"] = n["a"] = min(hits, key=lambda h: math.dist(h, path[i]["b"]))
+    out = []
+    for i, p in enumerate(moved):
+        out += [p] + ([joints[i]] if i in joints else [])
+    out = [p for p in out if math.dist(p["a"], p["b"]) > 1e-6]
+    for piece in out:
+        n = max(2, int(length(piece) / 0.2))
+        for k in range(n + 1):
+            if min(distance(e, point_at(piece, k / n)) for e in path) < w - 0.03:
+                raise ValueError(narrow)
+    return out
+
+
 def to_points(path, fmt):
     """Đổi đường thành bảng 'N: X, Y, T, R' của khối Điểm; cung chia không quá 90 độ."""
     rows = []

@@ -47,8 +47,8 @@ Trochoidal tốn thời gian và dòng lệnh hơn nhiều. Nó có lợi chủ 
 
 ## Nhập mô hình JSON-of-CAD
 
-1. Lưu các dao bạn có vào thư viện (nút `+`), xoá dao mẫu bạn không có. Đặt `Bước Z`, tốc độ và các thông số chung.
-2. Ở hàng nút thứ hai, chọn cách dùng dao, trục lật, cách cắt rời, vấu giữ.
+1. Lưu các dao bạn có vào thư viện (nút `+`) cùng bước Z, tốc độ và vòng quay của từng dao; xoá dao mẫu bạn không có.
+2. Ở hàng nút thứ hai, chọn cách dùng dao, trục lật, cách cắt rời, vấu giữ, nới rãnh.
 3. Bấm `Nhập JSON CAD`. Danh sách khối hiện tại bị **thay thế**.
 
 Gốc: Z = 0 ở mặt cao nhất của chi tiết, X và Y như trong JSON (tâm mô hình).
@@ -100,6 +100,12 @@ Muốn tự viết dữ liệu vùng: `domain` là biên ngoài, `keep` là danh
 
 Khối `Điểm` có ba ô: `Số vấu giữ` (0 = không có), `Rộng vấu`, `Cao vấu` (tính từ đáy đường cắt lên). Khi đi qua vấu, dao nhấc lên đỉnh vấu rồi hạ xuống tiếp. Vấu được rải đều và ưu tiên nằm trên đoạn thẳng. Khi nhập JSON CAD, chọn sẵn ở hàng nút thứ hai.
 
+## Nới rãnh
+
+Mặc định rãnh của khối `Điểm` rộng đúng bằng đường kính dao. Đặt `Nới rãnh` khác 0 thì mỗi lớp Z dao chạy trước một đường song song cách ra chừng đó, rồi mới chạy đường chính. Phoi dễ thoát hơn và mặt biên mịn hơn, nhưng thời gian tăng gần gấp đôi. Tối đa 0,8 x đường kính dao.
+
+Đường song song nằm **bên trái** hướng đi; số âm là bên phải. Với khối `Cắt rời`, bên trái luôn là phía ngoài chi tiết. Với đường bạn tự vẽ, hãy xem 3D để chắc rằng nó nới về đúng phía.
+
 ## Loại dao
 
 | Loại | Dùng cho khối | Ghi chú |
@@ -109,7 +115,7 @@ Khối `Điểm` có ba ô: `Số vấu giữ` (0 = không có), `Rộng vấu`,
 | V | Điểm, Từ file | khắc rãnh; độ sâu không quá phần côn |
 | Ren | Ren | nhập góc răng và đường kính cổ để kiểm tra cổ có cạ phôi không |
 
-Thư viện dao nằm đầu mục `Thông số chung`: chọn để điền, `+` để lưu, `-` để xoá. Lưu ở `~/.blockgcode_tools.json`. Dao mẫu chỉ là ví dụ.
+Thư viện dao nằm đầu mục `Thông số chung`. Mỗi dao nhớ hình dạng, `Bước Z`, `Tốc độ cắt`, `Tốc độ hạ Z` và `Trục chính`. Chọn dao để điền các ô đó; sửa số rồi bấm `+` để lưu lại cho dao ấy; `-` để xoá. Mỗi dao chỉ có một bộ thông số, nên khi đổi vật liệu cần sửa lại. Lưu ở `~/.blockgcode_tools.json`. Dao mẫu chỉ là ví dụ.
 
 Mỗi khối nhớ dao riêng. Khi khối sau dùng dao khác, chương trình tắt trục chính và dừng ở `M0`: thay dao, đặt lại Z0, rồi bấm Cycle Start.
 

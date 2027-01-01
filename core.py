@@ -13,7 +13,7 @@ import area
 import geo2d
 from lang import tr
 
-VERSION = "0.15"      # doi so nay thi ghi them vao CHANGELOG.md
+VERSION = "0.16"      # doi so nay thi ghi them vao CHANGELOG.md
 EPS = 1e-6
 
 # ---------------------------------------------------------------- 1. Tham so
@@ -50,6 +50,7 @@ FIELDS = {
                ("tabs", ("Số vấu giữ", "Holding tabs"), 0),
                ("tabw", ("Rộng vấu (mm)", "Tab width (mm)"), 3.0),
                ("tabh", ("Cao vấu (mm)", "Tab height (mm)"), 1.0),
+               ("widen", ("Nới rãnh (mm)", "Widen slot (mm)"), 0.0),
                ("pause", ("Dừng máy trước khi cắt", "Stop before cutting"), False),
                ("points", ("N: X, Y, T, R",) * 2, "1: 2, 5.5\n2: 4, 3\n")],
     "area": [_Z0, ("dz", _DZ, 0.1), ("shape", ("Dữ liệu vùng", "Area data"), "")],
@@ -577,21 +578,73 @@ def split_tabs(segments, spans):
     return out
 
 
-def follow(w, g, segments, z0, dz, invert, tabs=(0, 0.0, 0.0)):
+def to_pieces(segments):
+    return [{"a": s[:2], "b": s[2:4], "c": None} if s[4] == 0 else
+            {"a": s[:2], "b": s[2:4], "c": arc_center(*s[:4], s[5], s[4] == 1), "r": abs(s[5]), "ccw": s[4] != 1}
+            for s in segments]
+
+
+def to_segments(pieces):
+    out = []
+    for p in pieces:
+        n = 1 if p["c"] is None else max(1, math.ceil(geo2d.sweep(p) / (math.pi / 2) - 1e-6))
+        marks = [p["a"]] + [geo2d.point_at(p, k / n) for k in range(1, n)] + [p["b"]]
+        kind, r = (0, 0) if p["c"] is None else (-1 if p["ccw"] else 1, p["r"])
+        out += [(*a, *b, kind, r) for a, b in zip(marks, marks[1:])]
+    return out
+
+
+def widened(g, segments, plan, spans, widen):
+    """Mỗi lớp: chạy đường song song cách ra widen trước, rồi mới chạy đường chính. Kết quả luôn là vòng kín."""
+    require(g["ttype"] in ("flat", "ball"), tr("Nới rãnh chỉ dùng với dao phẳng hoặc dao cầu",
+                                               "Widen slot works only with flat or ball nose tools"))
+    require(abs(widen) <= 0.8 * g["tool"] + EPS, tr(f"Nới rãnh tối đa 0,8 x đường kính dao = {fmt(0.8 * g['tool'])} mm",
+                                                    f"Widen slot by at most 0.8 x tool diameter = {fmt(0.8 * g['tool'])} mm"))
+    closed = math.dist(segments[0][:2], segments[-1][2:4]) < 1e-3
+    pieces = to_pieces(segments)
+    far = geo2d.side_offset(pieces, widen, closed)
+    marks, at = [], 0.0
+    for p in far:
+        n = max(1, math.ceil(geo2d.length(p) / 0.05))
+        marks += [(at + geo2d.length(p) * k / n, geo2d.point_at(p, k / n)) for k in range(n + 1)]
+        at += geo2d.length(p)
+
+    def across(s):                              # vị trí trên đường ngoài, đối diện vị trí s của đường chính
+        for p in pieces:
+            size = geo2d.length(p)
+            if s <= size:
+                break
+            s -= size
+        d = geo2d.tangent(p, min(1, s / size))
+        q = geo2d.add(geo2d.point_at(p, min(1, s / size)), (-d[1], d[0]), widen)
+        return min(marks, key=lambda m: math.dist(m[1], q))[0]
+    outside = split_tabs(to_segments(far), [tuple(sorted((across(a), across(b)))) for a, b in spans])
+    main = plan if closed else [((s[2], s[3], s[0], s[1], -s[4], s[5]), tab) for s, tab in reversed(plan)]
+
+    def link(a, b):
+        return [((*a, *b, 0, 0), False)] if math.dist(a, b) > EPS else []
+    return (outside + link(outside[-1][0][2:4], main[0][0][:2]) + main
+            + link(main[-1][0][2:4], outside[0][0][:2]))
+
+
+def follow(w, g, segments, z0, dz, invert, tabs=(0, 0.0, 0.0), widen=0.0):
     """Di theo chuoi doan (x0,y0,x1,y1,T,R) o tung muc Z (dung chung Points va File).
 
     tabs = (số vấu, bề rộng, chiều cao): dưới mức đỉnh vấu, dao nhấc lên đỉnh vấu khi đi qua vấu.
     """
     count, width, height = tabs
-    plan = [(s, False) for s in segments]
+    plan, spans = [(s, False) for s in segments], []
     if count:
         require(count > 0 and width > 0 and 0 < height < dz,
                 tr("Vấu giữ: số vấu, bề rộng phải > 0, chiều cao phải nhỏ hơn DZ",
                    "Holding tabs: count and width must be > 0, height must be less than DZ"))
-        plan = split_tabs(segments, place_tabs(segments, count, width + g["tool"]))
+        spans = place_tabs(segments, count, width + g["tool"])
+        plan = split_tabs(segments, spans)
+    if widen:
+        plan, invert = widened(g, segments, plan, spans, widen), False
     top = z0 - dz + height
     feed, zs, safe = g["feed"], g["zspeed"], g["zsafe"]
-    start, end = segments[0][:2], segments[-1][2:4]
+    start = plan[0][0][:2]
     back = [((s[2], s[3], s[0], s[1], -s[4], s[5]), tab) for s, tab in reversed(plan)]
 
     w.rapid(z=safe)
@@ -624,7 +677,7 @@ def gen_points(w, p, g, ox, oy):
     pts = parse_points(p["points"])
     segments = [(a[0] + ox, a[1] + oy, b[0] + ox, b[1] + oy, a[2], a[3])
                 for a, b in zip(pts, pts[1:])]
-    follow(w, g, segments, p["z0"], p["dz"], p["invert"], (p["tabs"], p["tabw"], p["tabh"]))
+    follow(w, g, segments, p["z0"], p["dz"], p["invert"], (p["tabs"], p["tabw"], p["tabh"]), p["widen"])
 
 
 def gen_area(w, p, g, ox, oy):

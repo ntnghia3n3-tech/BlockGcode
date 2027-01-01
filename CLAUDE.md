@@ -26,7 +26,7 @@ Python 3.8+, chỉ thư viện chuẩn (Tkinter). `tools/draw_thread.py` cần P
 | `planner.py` | `Side` (chia ô, độ sâu từng ô), `Plan`: `cylinders` -> tube, `rectangles` -> box, `areas` -> area. Bậc tính từ sâu lên nông, `carry` = mọi ô dao bậc sâu quét qua, bậc nông phải dọn trước. `check_order` kiểm khoá `cad` của khối trước khi sinh G-code |
 | `mask.py` | `Grid` và phép toán mặt nạ, mỗi hàng là một số nguyên |
 | `area.py` | Khối `area`: dữ liệu JSON {open, domain, keep, need?}; quét ngang + chạy sát thành; `restrict` chỉ giữ chỗ chạm mặt nạ `need`. Bất biến: bậc trước phải quét hết mọi chỗ bậc sau đi tới (vòng ngoài ở `margin`), nếu không G0 đâm phôi. open=1 cho tâm dao ra ngoài biên tối đa R-0.05; lớp xuyên thủng open=0 |
-| `toollib.py` | Thư viện dao (`~/.blockgcode_tools.json`), khoá `ttype, tool, tangle, tneck` nằm trong GENERAL của từng khối |
+| `toollib.py` | Thư viện dao (`~/.blockgcode_tools.json`): `SHAPE` nhận ra dao, `KEYS` = SHAPE + feed, zspeed, spindle, zstep; đều là khoá của GENERAL |
 | `geo2d.py` | `boundary` (biên đúng, đoạn + cung, vật liệu bên phải), `offset` (có kiểm chống lẹm), `to_points` |
 | `lang.py` | `tr(vi, en)`, `current`, `load/save` (`~/.blockgcode.json`) |
 | `tooltips.py` | Bảng `TEXT` chú giải (khoá `nhóm.tham_số` hoặc `tham_số`). Thêm tham số thì phải thêm chú giải, nếu không GUI báo lỗi khi mở |
@@ -107,3 +107,4 @@ Mỗi khối vẽ đường tâm dao hoặc biên vùng cắt (loại trừ nhau
 - Vấu giữ nằm trong `follow`: `place_tabs` chọn chỗ, `split_tabs` cắt đường tại mép vấu.
 - `through_extra` cộng thêm bán kính cho dao cầu. `pause` của khối points: dừng M0 để gá lại.
 - Ren: `thread_comp` = tự bù (răng nhọn 60 độ, dao T một rãnh) + `comp`. `load_project` đặt `autocomp=False` cho file trước 0.11.
+- Nới rãnh: `core.widened` ghép đường ngoài (`geo2d.side_offset`, bên trái hướng đi) + đường chính thành một vòng kín cho mỗi lớp; vấu được chiếu sang đường ngoài.
